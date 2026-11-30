@@ -38,10 +38,15 @@
           this.aplicarPreferencias();
           this.atualizarNavbar();
           this.preencherDadosComuns();
-        } catch (_) {
-          if (!naTelaLogin) {
+        } catch (err) {
+          // Só uma resposta 401 confirma que a sessão expirou. Erros 5xx
+          // (por exemplo, MySQL indisponível) não devem expulsar o usuário.
+          if (!naTelaLogin && err.status === 401) {
             window.location.href = "/pages/conta.html";
             return null;
+          }
+          if (!naTelaLogin) {
+            window.FitApp.ui.toast("Não foi possível validar sua sessão agora. Tente novamente em instantes.", "erro");
           }
         }
         return this.aluno;

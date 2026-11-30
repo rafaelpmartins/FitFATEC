@@ -102,7 +102,9 @@ def login_obrigatorio(f):
 
 DB_CONFIG = {
     "host": os.environ.get("DB_HOST", "localhost"),
-    "database": os.environ.get("DB_NAME", "fitfatec"),
+    # O nome padrão local é fitfatec; o banco Enzonic demonstrado usa main.
+    # DB_NAME explícito sempre prevalece em ambos os ambientes.
+    "database": os.environ.get("DB_NAME") or ("main" if DEMO_ONLINE else "fitfatec"),
     "user": os.environ.get("DB_USER", "root"),
     "password": os.environ.get("DB_PASSWORD", ""),
     "port": int(os.environ.get("DB_PORT") or "3306"),
