@@ -122,8 +122,14 @@ def get_db_connection():
 def _bloquear_se_limite(regras):
     try:
         permitido = reservar_limites(get_db_connection, regras)
-    except Error:
-        app.logger.warning("Controle de uso indisponível; requisição bloqueada.")
+    except Error as erro:
+        # Preserve o fail-closed, mas registre metadados suficientes para
+        # diferenciar falha de conexão, autenticação e SQL sem expor credenciais.
+        app.logger.warning(
+            "Controle de uso indisponível; requisição bloqueada "
+            "(MySQL errno=%s, SQLSTATE=%s).",
+            getattr(erro, "errno", None), getattr(erro, "sqlstate", None),
+        )
         return jsonify({"erro": "Controle de uso indisponível. Tente novamente."}), 503
     if not permitido:
         return jsonify({"erro": "Limite de uso da demonstração atingido. Tente novamente mais tarde."}), 429
