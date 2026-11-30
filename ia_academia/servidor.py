@@ -1,12 +1,15 @@
 import os
 import re
 import secrets
+import hashlib
+from io import BytesIO
+from urllib.parse import urlsplit
 import planejamento
 import configuracao  # carrega .env ANTES de importar assistente e ler DB_CONFIG
 from datetime import date, datetime, timedelta
 from functools import wraps
 from time import perf_counter
-from flask import Flask, request, jsonify, send_from_directory, send_file, session, redirect
+from flask import Flask, request, jsonify, send_from_directory, send_file, session, redirect, abort
 from werkzeug.utils import secure_filename
 from assistente import responder_com_plano, diagnostico_fallback_gemini
 from voz_kiara import gerar_audio_wav, preparar_motor_voz
@@ -21,16 +24,71 @@ from treinos.regras import ErroPerfil
 from auth_utils import validar_cadastro, gerar_hash_senha, verificar_senha
 import mysql.connector
 from mysql.connector import Error
+from limites_demo import reservar_limites, limite_env
 
 PUBLIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public")
 UPLOAD_FOLDER = os.path.join(PUBLIC_DIR, "uploads", "avatars")
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif'}
 
-app = Flask(__name__, static_folder=PUBLIC_DIR, static_url_path="")
+app = getattr(configuracao, "APP_HOST", None) or Flask(__name__, static_folder=PUBLIC_DIR, static_url_path="")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+DEMO_ONLINE = os.getenv("FITFATEC_DEMO", "0") == "1"
+if DEMO_ONLINE:
+    if len(os.getenv("SECRET_KEY", "")) < 32 or os.getenv("SECRET_KEY", "").startswith("COLOQUE_"):
+        raise RuntimeError("Configure SECRET_KEY privada com pelo menos 32 caracteres.")
+    app.config.update(SESSION_COOKIE_SECURE=True, SESSION_COOKIE_HTTPONLY=True,
+                      SESSION_COOKIE_SAMESITE="Lax", MAX_CONTENT_LENGTH=1024*1024)
+else:
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+
+@app.before_request
+def proteger_demo():
+    if not DEMO_ONLINE:
+        return
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origem = request.headers.get("Origin")
+        if (request.headers.get("Sec-Fetch-Site") == "cross-site"
+                or (origem and (urlsplit(origem).scheme != "https"
+                                or urlsplit(origem).netloc != request.host))):
+            return jsonify({"erro": "Origem da solicitação não permitida."}), 403
+    if request.path in ("/api/auth/esqueci-senha", "/api/auth/redefinir-senha"):
+        return jsonify({"erro": "Recuperação de senha indisponível na demonstração pública. Crie uma conta de teste."}), 403
+    if request.method == "POST" and request.path in ("/cadastro", "/api/cadastro", "/login", "/api/login"):
+        ip = hashlib.sha256((request.remote_addr or "desconhecido").encode()).hexdigest()[:32]
+        dados = request.get_json(silent=True)
+        if not isinstance(dados, dict) or any(not isinstance(v, str) or len(v) > 255 for v in dados.values()):
+            return jsonify({"erro": "Dados inválidos."}), 400
+        cadastro = request.path.endswith("cadastro")
+        tipo = "cadastro" if cadastro else "login"
+        regras = [(tipo + ":global", 60, 15 if cadastro else 60),
+                  (tipo + ":ip:" + ip, 60, 5 if cadastro else 15)]
+        return _bloquear_se_limite(regras)
+    if request.method == "POST" and request.path.startswith("/api/kiara/voz") and "usuario" in session:
+        uid = session["usuario"]["id_aluno"]
+        return _bloquear_se_limite([("voz:global", 60, 60), (f"voz:{uid}", 60, 30)])
+    if request.method == "POST" and request.path == "/api/chat" and "usuario" in session:
+        uid = session["usuario"]["id_aluno"]
+        return _bloquear_se_limite([("chat:global", 60, 30), (f"chat:{uid}", 60, 10)])
+
+
+@app.after_request
+def cabecalhos_demo(resposta):
+    if DEMO_ONLINE:
+        resposta.headers["X-Content-Type-Options"] = "nosniff"
+        resposta.headers["X-Frame-Options"] = "DENY"
+        resposta.headers["Referrer-Policy"] = "same-origin"
+        if request.path.startswith("/api/"):
+            resposta.headers["Cache-Control"] = "no-store"
+    return resposta
+
+
+@app.errorhandler(413)
+def tamanho_excedido(_erro):
+    return jsonify({"erro": "Arquivo ou solicitação grande demais."}), 413
+
 
 
 def login_obrigatorio(f):
@@ -47,11 +105,48 @@ DB_CONFIG = {
     "database": os.environ.get("DB_NAME", "fitfatec"),
     "user": os.environ.get("DB_USER", "root"),
     "password": os.environ.get("DB_PASSWORD", ""),
+    "port": int(os.environ.get("DB_PORT") or "3306"),
 }
+
+
+if DEMO_ONLINE or os.getenv("DB_TLS") == "1":
+    import certifi
+    DB_CONFIG.update(ssl_disabled=False, ssl_verify_cert=True, ssl_verify_identity=True,
+                     ssl_ca=os.getenv("DB_SSL_CA") or certifi.where(), connection_timeout=15)
 
 
 def get_db_connection():
     return mysql.connector.connect(**DB_CONFIG)
+
+
+def _bloquear_se_limite(regras):
+    try:
+        permitido = reservar_limites(get_db_connection, regras)
+    except Error:
+        app.logger.warning("Controle de uso indisponível; requisição bloqueada.")
+        return jsonify({"erro": "Controle de uso indisponível. Tente novamente."}), 503
+    if not permitido:
+        return jsonify({"erro": "Limite de uso da demonstração atingido. Tente novamente mais tarde."}), 429
+    return None
+
+
+def reservar_gemini():
+    """Conta cada chamada real, inclusive a segunda chamada de correção."""
+    if not DEMO_ONLINE:
+        return True
+    if "usuario" not in session:
+        return False
+    uid = session["usuario"]["id_aluno"]
+    try:
+        return reservar_limites(get_db_connection, [
+            ("gemini:global:dia", 86400, limite_env("DEMO_GEMINI_DAILY", 20)),
+            ("gemini:global:min", 60, limite_env("DEMO_GEMINI_RPM", 3)),
+            (f"gemini:aluno:{uid}", 86400, limite_env("DEMO_GEMINI_USER_DAILY", 10)),
+        ])
+    except Error:
+        app.logger.warning("Cota Gemini indisponível; IA externa bloqueada.")
+        return False
+
 
 
 # A estrutura oficial é criada apenas pelo bdd/bd_fitfatec.sql (instalação limpa).
@@ -275,7 +370,7 @@ def _serializar_agendamento(ag):
 
 @app.get("/health")
 def health():
-    return jsonify({"status": "ok", "mensagem": "Servidor Flask está funcionando"})
+    return jsonify({"status": "ok", "mensagem": "Servidor Flask está funcionando", "demo": DEMO_ONLINE})
 
 
 @app.get("/")
@@ -593,6 +688,8 @@ def api_kiara_voz_neural():
 @login_obrigatorio
 def api_kiara_preparar_voz():
     """Pré-carrega a voz enquanto o aluno escreve, sem alterar o chat."""
+    if DEMO_ONLINE and os.getenv("DEMO_KOKORO") != "1":
+        return jsonify({"erro": "Voz local de reserva não instalada na demonstração."}), 503
     inicio = perf_counter()
     try:
         preparar_motor_voz()
@@ -607,6 +704,8 @@ def api_kiara_preparar_voz():
 @login_obrigatorio
 def api_kiara_voz():
     """Devolve áudio WAV produzido pelo Kokoro local, sem depender do Gemini."""
+    if DEMO_ONLINE and os.getenv("DEMO_KOKORO") != "1":
+        return jsonify({"erro": "Voz local de reserva não instalada na demonstração."}), 503
     corpo = request.get_json(silent=True) or {}
     texto = corpo.get("texto", "")
     if not isinstance(texto, str) or not texto.strip():
@@ -653,8 +752,15 @@ def api_chat():
             or historico[-1]["role"] != "user"):
         return jsonify({"erro": "Dados inválidos"}), 400
 
-    # Mantém apenas as últimas 30 mensagens para enviar à IA sem estourar o limite
+    # Limite mais conservador para a demonstração pública.
     historico = historico[-30:]
+    if DEMO_ONLINE:
+        if len(historico[-1]["content"]) > 2000:
+            return jsonify({"erro": "Na demonstração, envie mensagens de até 2000 caracteres."}), 400
+        historico = historico[-12:]
+        while sum(len(m["content"]) for m in historico) > 12000 and len(historico) > 1:
+            historico = historico[1:]
+
 
     usuario = session["usuario"]
     if not session.get('avaliacao_pulada'):
@@ -668,7 +774,9 @@ def api_chat():
     if aluno is None:
         return jsonify({'erro': 'Dados do aluno inválidos.'}), 400
     id_aluno = usuario["id_aluno"]
-    aluno["nome"] = usuario.get("nome", "Aluno")
+    if DEMO_ONLINE and (len(aluno["objetivo"]) > 100 or len(aluno["nivel"]) > 50):
+        return jsonify({"erro": "Dados de treino inválidos."}), 400
+    aluno["nome"] = "Aluno" if DEMO_ONLINE else usuario.get("nome", "Aluno")
     ultima_msg_user = historico[-1]["content"]
 
     # Dev 3: personalidade da Kiara. Lê o aluno no banco a cada mensagem para a trava
@@ -800,7 +908,7 @@ def api_chat():
             "treino_anterior_texto": texto_ficha_anterior,
         })
     except Exception as e:
-        print("Erro no chat:", e)
+        app.logger.warning("Erro no chat (%s)", type(e).__name__)
         return jsonify({"erro": "A Kiara não conseguiu responder agora. Tente novamente."}), 500
     finally:
         _tempos["total"] = perf_counter() - _inicio_requisicao
@@ -1178,6 +1286,8 @@ def api_avatar_upload():
     if file.filename == '':
         return jsonify({"ok": False, "erro": "Nome de arquivo inválido."}), 400
 
+    if DEMO_ONLINE:
+        return _salvar_avatar_demo(file)
     if file:
         filename = secure_filename(f"avatar_{session['usuario']['id_aluno']}_{file.filename}")
         file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
@@ -1196,6 +1306,60 @@ def api_avatar_upload():
         session.modified = True
 
         return jsonify({"ok": True, "avatar_url": avatar_url})
+
+
+def _salvar_avatar_demo(file):
+    """Normaliza imagens e persiste no MySQL, não no disco efêmero do servidor."""
+    from PIL import Image, ImageOps
+    conteudo = file.read(512 * 1024 + 1)
+    if len(conteudo) > 512 * 1024:
+        return jsonify({"erro": "Na demonstração, envie uma imagem de até 512 KB."}), 413
+    try:
+        with Image.open(BytesIO(conteudo)) as imagem:
+            if imagem.format not in ("PNG", "JPEG", "GIF", "WEBP", "AVIF") or imagem.width * imagem.height > 4_000_000:
+                raise ValueError("Formato ou dimensão inválidos")
+            imagem = ImageOps.exif_transpose(imagem).convert("RGB")
+            imagem.thumbnail((512, 512))
+            buf = BytesIO()
+            imagem.save(buf, format="JPEG", quality=85)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return jsonify({"erro": "Imagem inválida ou grande demais."}), 400
+    uid = session["usuario"]["id_aluno"]
+    url = f"/api/avatar/{uid}"
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        try:
+            cur.execute("INSERT INTO demo_avatar (aluno_id, imagem) VALUES (%s,%s) ON DUPLICATE KEY UPDATE imagem=%s", (uid, buf.getvalue(), buf.getvalue()))
+            cur.execute("UPDATE aluno SET avatar_url=%s WHERE id_aluno=%s", (url, uid))
+            conn.commit()
+        finally:
+            cur.close()
+    finally:
+        conn.close()
+    session["usuario"]["avatar_url"] = url
+    session.modified = True
+    return jsonify({"ok": True, "avatar_url": url})
+
+
+@app.get("/api/avatar/<int:uid>")
+@login_obrigatorio
+def avatar_demo(uid):
+    if not DEMO_ONLINE or session["usuario"]["id_aluno"] != uid:
+        abort(404)
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT imagem FROM demo_avatar WHERE aluno_id=%s", (uid,))
+            linha = cur.fetchone()
+        finally:
+            cur.close()
+    finally:
+        conn.close()
+    if not linha:
+        abort(404)
+    return send_file(BytesIO(linha[0]), mimetype="image/jpeg", max_age=0)
 
 
 # ---------------------------------------------------------------- Treinos

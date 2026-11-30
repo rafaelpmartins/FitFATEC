@@ -55,15 +55,16 @@
         const authBtn = document.getElementById("navAuthBtn");
         if (!authBtn || !this.aluno) return;
         const primeiroNome = (this.aluno.nome || "Aluno").split(" ")[0];
+        const escapar = valor => String(valor ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
         const avatarHtml = this.aluno.avatar_url
-          ? `<img src="${this.aluno.avatar_url}" alt="${primeiroNome}" style="width:22px; height:22px; border-radius:50%; object-fit:cover; border:1px solid var(--accent-primary);">`
+          ? `<img src="${escapar(this.aluno.avatar_url)}" alt="${escapar(primeiroNome)}" style="width:22px; height:22px; border-radius:50%; object-fit:cover; border:1px solid var(--accent-primary);">`
           : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
              </svg>`;
 
         authBtn.innerHTML = `
           ${avatarHtml}
-          <span>${primeiroNome}</span>
+          <span>${escapar(primeiroNome)}</span>
         `;
         authBtn.href = "/pages/perfil.html";
 

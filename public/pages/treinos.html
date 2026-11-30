@@ -451,6 +451,10 @@
       });
     }
 
+    function escaparDetalhe(valor) {
+      return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
     function renderizarDetalheTreino() {
       atualizarAbasVisuais();
 
@@ -496,10 +500,10 @@
         tbody.innerHTML = treinoSelecionado.exercicios
           .map(r => `
             <tr>
-              <td><div style="display:flex;align-items:center;gap:8px;"><span class="ex-thumb">${ICONE_EXERCICIO_SVG}</span> <span style="line-height:1.3;">${r[0]}</span></div></td>
-              <td>${r[1]}</td>
-              <td>${r[2]}</td>
-              <td>${r[3]}</td>
+              <td><div style="display:flex;align-items:center;gap:8px;"><span class="ex-thumb">${ICONE_EXERCICIO_SVG}</span> <span style="line-height:1.3;">${escaparDetalhe(r[0])}</span></div></td>
+              <td>${escaparDetalhe(r[1])}</td>
+              <td>${escaparDetalhe(r[2])}</td>
+              <td>${escaparDetalhe(r[3])}</td>
             </tr>`)
           .join('');
       } else if (abaDetalheAtual === 'visao') {
@@ -512,7 +516,7 @@
             • <b>Total de exercícios:</b> ${(treinoSelecionado.exercicios || []).length}<br>
             • <b>Volume total estimado:</b> ${totalSeries} séries<br>
             • <b>Duração média:</b> ${Math.max(35, totalSeries * 3)} minutos<br>
-            • <b>Origem:</b> ${treinoSelecionado.origem || 'Personalizado'}
+            • <b>Origem:</b> ${escaparDetalhe(treinoSelecionado.origem || 'Personalizado')}
           `;
         }
       } else {
@@ -521,7 +525,7 @@
           painelExtra.style.display = 'block';
           painelExtra.innerHTML = `
             <strong>Observações e ficha completa</strong><br><br>
-            <div style="white-space:pre-line; color:var(--text-secondary);">${treinoSelecionado.observacoes || 'Execute cada movimento com postura alinhada e amplitude completa.'}</div>
+            <div style="white-space:pre-line; color:var(--text-secondary);">${escaparDetalhe(treinoSelecionado.observacoes || 'Execute cada movimento com postura alinhada e amplitude completa.')}</div>
           `;
         }
       }

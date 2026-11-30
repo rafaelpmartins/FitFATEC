@@ -36,6 +36,8 @@ def _classificar_erro_gemini(erro):
     except (ValueError, TypeError):
         codigo = None
     nome = type(erro).__name__.lower()
+    if isinstance(erro, LimiteDemoGemini):
+        return {"codigo": "limite", "mensagem": "Limite gratuito da demonstração atingido ou indisponível. A Kiara usou recursos locais."}
     if codigo in (401, 403):
         return {"codigo": "autenticacao", "mensagem": "Chave ou permissão do Gemini inválida. Confira a GEMINI_API_KEY no .env."}
     if codigo == 404:
@@ -64,7 +66,7 @@ def _configuracao_inteira(nome: str, padrao: int, minimo: int, maximo: int) -> i
 # Não muda prompts, histórico ou modelo: limita somente espera e retries HTTP.
 # attempts inclui a tentativa inicial; 2 = 1 nova tentativa em erros temporários.
 GEMINI_TIMEOUT_MS = _configuracao_inteira("GEMINI_TIMEOUT_MS", 20000, 5000, 120000)
-GEMINI_MAX_ATTEMPTS = _configuracao_inteira("GEMINI_MAX_ATTEMPTS", 2, 1, 5)
+GEMINI_MAX_ATTEMPTS = 1 if os.getenv("FITFATEC_DEMO") == "1" else _configuracao_inteira("GEMINI_MAX_ATTEMPTS", 2, 1, 5)
 
 
 def _opcoes_http_gemini(tipos):
@@ -92,6 +94,8 @@ if API_KEY:
             client = genai.Client(api_key=API_KEY, http_options=_opcoes_http_gemini(_types))
             logger.info("Gemini: timeout HTTP por tentativa=%d ms; tentativas=%d.",
                         GEMINI_TIMEOUT_MS, GEMINI_MAX_ATTEMPTS)
+        elif os.getenv("FITFATEC_DEMO") == "1":
+            logger.warning("SDK antigo: Gemini desativado na demo por falta de controle de retries.")
         else:
             client = genai.Client(api_key=API_KEY)
             logger.warning("SDK google-genai antigo: limite de tentativas não configurável. "
@@ -501,6 +505,18 @@ def _portugues_na_resposta(texto: str) -> str:
 
 
 # Resposta com origem explícita, para distinguir uma geração real do catálogo offline.
+class LimiteDemoGemini(Exception):
+    pass
+
+
+def _gerar_gemini(**kwargs):
+    if os.getenv("FITFATEC_DEMO") == "1":
+        from servidor import reservar_gemini
+        if not reservar_gemini():
+            raise LimiteDemoGemini()
+    return client.models.generate_content(**kwargs)
+
+
 def responder_com_modo(aluno: dict, historico: list) -> tuple[str, str]:
     _motivo_fallback.set(None)
     if not historico:
@@ -528,7 +544,7 @@ def responder_com_modo(aluno: dict, historico: list) -> tuple[str, str]:
         print(f"[Kiara][tempos IA] preparar_prompt={perf_counter() - _inicio_prompt:.3f}s", flush=True)
         _inicio_gemini = perf_counter()
         try:
-            resposta = client.models.generate_content(
+            resposta = _gerar_gemini(
                 model=MODELO_GEMINI,
                 contents=conteudo,
                 config=_types.GenerateContentConfig(
@@ -548,7 +564,7 @@ def responder_com_modo(aluno: dict, historico: list) -> tuple[str, str]:
                 print(f"[Kiara][tempos IA] preparar_prompt_correcao={perf_counter() - _inicio_prompt_2:.3f}s", flush=True)
                 _inicio_gemini_2 = perf_counter()
                 try:
-                    nova = client.models.generate_content(
+                    nova = _gerar_gemini(
                         model=MODELO_GEMINI,
                         contents=conteudo,
                         config=_types.GenerateContentConfig(
