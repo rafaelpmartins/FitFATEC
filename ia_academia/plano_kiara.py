@@ -58,8 +58,6 @@ def _mostrar(plano, faltantes=None, introducao=None):
         saida.append(f"Ainda não encontrei exercícios compatíveis para {GRUPO_PT.get(g, g).lower()} com esses equipamentos.")
     if faltantes:
         saida.append('Você dispõe de elástico, barra fixa ou algum equipamento adicional? Posso adaptar somente com o que você tiver.')
-    else:
-        saida.append('Os exercícios são sugestões do catálogo; peça orientação de um profissional de educação física para individualizar a execução e o volume.')
     return '\n'.join(saida).strip()
 
 

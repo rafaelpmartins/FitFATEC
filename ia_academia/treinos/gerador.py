@@ -44,7 +44,6 @@ FOCO_MOBILIDADE = {
     "inferior": ("quadril", "tornozelo"),
 }
 
-AVISO_ESPECIFICO = "Antes, faça uma série leve de aquecimento com metade da carga ou metade das repetições."
 
 
 def _filtrar(perfil, tipo, grupo=None, nivel_max=None, mesmo_nivel_primeiro=True):
@@ -123,8 +122,6 @@ def _principal(grupos, quantidade, perfil, variacao, pres):
             continue
         usados.add(opcoes[0]["codigo"])
         itens.append(_item(opcoes[0], pres["series"], pres["repeticoes"], pres["intervalo_seg"]))
-    if itens:
-        itens[0]["observacao"] = AVISO_ESPECIFICO
     return itens
 
 
@@ -254,12 +251,6 @@ def gerar_plano(dados):
             f"Mesmo no formato mais curto, o treino leva cerca de {maior} minutos. "
             "Se o tempo estiver apertado, tire uma série de cada exercício."
         )
-    if perfil["nivel"] == "iniciante":
-        observacoes.append("Nas primeiras semanas, priorize aprender a execução com carga leve.")
-    observacoes.append(
-        "Este plano é uma sugestão automática e não substitui a orientação de um profissional de educação física."
-    )
-
     return {
         "perfil": perfil,
         "divisao": nome_divisao,

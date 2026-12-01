@@ -427,17 +427,6 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
-      // A instalação local continua igual; o aviso só aparece no modo público.
-      fetch('/health', {credentials:'same-origin'}).then(r => r.json()).then(info => {
-        if (!info.demo) return;
-        const aviso = document.createElement('p');
-        aviso.style.cssText = 'font-size:0.85rem;line-height:1.5;color:var(--text-secondary);margin:0 0 14px';
-        aviso.textContent = 'Demonstração acadêmica: use nome, e-mail e dados de treino fictícios, sem informações pessoais ou de saúde reais. O chat pode enviar mensagens ao Gemini; a voz usa um serviço externo. Use uma senha exclusiva para o teste.';
-        document.getElementById('formLogin')?.parentElement?.prepend(aviso);
-        if (linkEsqueci) {
-          linkEsqueci.onclick = e => { e.preventDefault(); FitApp.ui.toast('Recuperação de senha desativada na demonstração pública.', 'info'); };
-        }
-      }).catch(() => {});
       const linkEsqueci = document.querySelector('#formLogin a[href="#"]');
       if (linkEsqueci) {
         linkEsqueci.onclick = (e) => {

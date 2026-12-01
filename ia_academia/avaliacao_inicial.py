@@ -177,8 +177,7 @@ def resumo(dados):
             f'• Personalidade: {persona}\n\n'
             f'Como referência, o gerador considera {parametros["series"]} séries, '
             f'{parametros["repeticoes"]} repetições e {parametros["intervalo_seg"]}s de descanso '
-            'para exercícios principais. É uma sugestão inicial, não uma avaliação física. '
-            'Confirma ou quer alterar alguma opção?')
+            'para exercícios principais. Confirma ou quer alterar alguma opção?')
 
 
 def _proxima(estado):
