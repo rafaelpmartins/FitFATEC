@@ -124,6 +124,8 @@ def cabecalhos_demo(resposta):
         resposta.headers["Referrer-Policy"] = "same-origin"
         if request.path.startswith("/api/"):
             resposta.headers["Cache-Control"] = "no-store"
+        elif request.path.lower().endswith((".js", ".css")):
+            resposta.headers["Cache-Control"] = "no-cache, max-age=0, must-revalidate"
     return resposta
 
 

@@ -182,7 +182,7 @@
             const resposta=await FitApp.api('/api/planos/salvar',{method:'POST',body:{preview:p,assinatura:res.assinatura}});
             aviso(resposta.mensagem,'sucesso');saida.append(criar('p',resposta.mensagem));
             salvar.remove();
-            const ver=criar('a','Abrir Meus treinos');ver.href='/app-page/treinos';saida.append(ver);
+            const ver=criar('a','Abrir Meus treinos','fit-btn-outline-orange');ver.href='/app-page/treinos';saida.append(ver);
             if(typeof window.carregarDashboard==='function')window.carregarDashboard();
           } catch(err){salvar.disabled=false;aviso(err.message,'erro');}
         };

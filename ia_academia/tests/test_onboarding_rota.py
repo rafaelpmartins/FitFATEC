@@ -173,11 +173,37 @@ class TestOnboardingRota(unittest.TestCase):
             self.assertIsNone(retorno)
             self.assertNotIn("avaliacao_inicial", session)
 
-    def test_raiz_tem_destino_e_link_util_sem_tela_branca_vazia(self):
+    def test_raiz_mantem_entrada_util_sem_redirecionar_para_tela_vazia(self):
         raiz = Path(__file__).resolve().parents[2]
         pagina = (raiz / "public" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('window.location.replace("/inicio")', pagina)
+        self.assertNotIn('window.location.replace("/inicio")', pagina)
+        self.assertNotIn('http-equiv="refresh"', pagina)
         self.assertIn("Entrar ou criar conta", pagina)
+        self.assertIn('<a href="/inicio">Entrar ou criar conta</a>', pagina)
+
+    def test_link_de_meus_treinos_tem_aparencia_de_botao(self):
+        raiz = Path(__file__).resolve().parents[2]
+        planos = (raiz / "public" / "planos-ui.js").read_text(encoding="utf-8")
+        self.assertIn("criar('a','Abrir Meus treinos','fit-btn-outline-orange')", planos)
+
+    def test_recursos_estaticos_usam_versao_para_invalidar_cache_antigo(self):
+        raiz = Path(__file__).resolve().parents[2]
+        paginas = [raiz / "private_pages" / "index.html"]
+        paginas += list((raiz / "private_pages" / "pages").glob("*.html"))
+        paginas += [raiz / "public" / "pages" / "conta.html"]
+        for arquivo in paginas:
+            texto = arquivo.read_text(encoding="utf-8")
+            if ".js" in texto or ".css" in texto:
+                self.assertIn("?v=2b9c654", texto, arquivo.name)
+
+    @patch("servidor.DEMO_ONLINE", True)
+    def test_arquivos_estaticos_da_demo_revalidam_cache(self):
+        resposta = self.client.get("/visual.js?v=2b9c654")
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(
+            resposta.headers["Cache-Control"],
+            "no-cache, max-age=0, must-revalidate",
+        )
 
 
 if __name__ == "__main__":
