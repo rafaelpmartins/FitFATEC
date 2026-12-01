@@ -34,6 +34,16 @@ class TestGerarPlano(BaseRotas):
         self.assertEqual(len(resultado['preview']['fichas']),3)
         self.assertEqual(resultado['preview']['minutos_por_sessao'],30)
 
+    def test_previa_inclui_fala_curta_no_estilo_escolhido(self, _):
+        aluno = dict(ALUNO_DB_CONFIGURADO, personalidade='maromba')
+        with patch.object(servidor, 'buscar_aluno_por_id', return_value=aluno):
+            resp=self.client.post('/api/planos/previsualizar',json={'dias_por_semana':3,'minutos_por_sessao':30})
+        self.assertEqual(resp.status_code,200)
+        frase=resp.get_json()['preview']['apresentacao']
+        self.assertIn('Bora, parça!',frase)
+        self.assertIn('3 treinos de meia hora',frase)
+        self.assertIn('emagrecimento',frase)
+
     def test_sem_corpo_usa_frequencia_do_perfil(self, _):
         resp=self.client.post('/api/planos/previsualizar')
         self.assertEqual(resp.status_code,200)

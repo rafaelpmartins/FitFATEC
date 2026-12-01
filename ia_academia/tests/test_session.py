@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 from servidor import app
@@ -95,6 +95,47 @@ class TestSession(unittest.TestCase):
     def test_logout_sem_sessao(self):
         resp = self.client.post("/logout")
         self.assertEqual(resp.status_code, 200)
+
+    @patch("servidor.verificar_senha", return_value=True)
+    @patch("servidor.get_db_connection")
+    def test_excluir_conta_remove_apenas_conta_autenticada_e_limpa_sessao(self, mock_db, _):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = {"senha_hash": "hash"}
+        cursor.rowcount = 1
+        conn = MagicMock()
+        conn.cursor.return_value = cursor
+        mock_db.return_value = conn
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 42, "nome": "Teste"}
+
+        resp = self.client.delete("/api/conta", json={"senha": "senha correta"})
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(conn.commit.called)
+        self.assertFalse(conn.rollback.called)
+        statements = [call.args[0] for call in cursor.execute.call_args_list]
+        self.assertTrue(any("DELETE FROM aluno WHERE id_aluno = %s" in sql for sql in statements))
+        self.assertTrue(all(call.args[1] == (42,) for call in cursor.execute.call_args_list))
+        with self.client.session_transaction() as sess:
+            self.assertNotIn("usuario", sess)
+
+    @patch("servidor.verificar_senha", return_value=False)
+    @patch("servidor.get_db_connection")
+    def test_excluir_conta_com_senha_incorreta_nao_apaga_dados(self, mock_db, _):
+        cursor = MagicMock()
+        cursor.fetchone.return_value = {"senha_hash": "hash"}
+        conn = MagicMock()
+        conn.cursor.return_value = cursor
+        mock_db.return_value = conn
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 42, "nome": "Teste"}
+
+        resp = self.client.delete("/api/conta", json={"senha": "errada"})
+
+        self.assertEqual(resp.status_code, 403)
+        self.assertFalse(conn.commit.called)
+        self.assertTrue(conn.rollback.called)
+        self.assertEqual(cursor.execute.call_count, 1)
 
     def test_pagina_privada_antiga_redireciona_para_rota_autenticada(self):
         aluno = {"id_aluno": 5, "nivel": "Iniciante", "objetivo": "Emagrecimento",

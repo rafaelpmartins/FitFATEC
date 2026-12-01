@@ -491,6 +491,10 @@
       }
     }
 
+    // Reutilizado pela prévia semanal; respeita o estado do botão de voz.
+    window.FitApp.ui.falarComoKiara = (texto, elementoMensagem = null) =>
+      falarComoKiara(texto, elementoMensagem);
+
     if (botaoVoz) {
       botaoVoz.title = "Ativar respostas faladas da Kiara";
       botaoVoz.addEventListener("click", () => {

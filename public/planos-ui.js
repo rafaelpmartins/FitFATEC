@@ -166,6 +166,10 @@
         const res=await FitApp.api('/api/planos/previsualizar',{method:'POST',body:{dias_por_semana:Number(dia.select.value),dias_semana:escolhas,minutos_por_sessao:Number(dur.select.value),titulo:nome.value.trim()||undefined,plano_id_edicao:planoAntigo?.id||undefined,preservar_ids:preservados}});
         const p=res.preview;
         saida.append(criar('strong',`${p.titulo} — ${p.fichas.length} sessões`));
+        if(p.apresentacao){
+          const fala=criar('p',p.apresentacao);fala.style.cssText='margin:0;padding:10px 12px;border-left:3px solid var(--accent-primary);';saida.append(fala);
+          window.FitApp?.ui?.falarComoKiara?.(p.apresentacao,fala);
+        }
         saida.append(criar('small',`Divisão: ${p.divisao}. Nenhuma alteração foi salva ainda. ${planoAntigo?'Os agendamentos existentes não serão reprogramados automaticamente.':''}`));
         p.fichas.forEach(f=>{
           const details=criar('details');details.style.cssText='padding:9px;border:1px solid var(--borda-forte);border-radius:8px;';

@@ -12,6 +12,7 @@ from datetime import date
 from treinos import plano_semanal
 from treinos.gerador import ETAPAS
 from treinos.regras import DIAS_SEMANA, normalizar_dia
+import personalidades
 
 
 def assinar(preview, aluno_id, chave):
@@ -120,8 +121,30 @@ def criar_previa(conn, aluno, opcoes):
                                     'origem_preservada': treino_id, 'minutos_estimados': None})
         finally:
             cursor.close()
+    objetivo = str(perfil.get('objetivo') or aluno.get('objetivo') or 'saude')[:30]
+    codigo_personalidade = personalidades.resolver(
+        aluno.get('personalidade') or personalidades.PADRAO,
+        personalidades.calcular_idade(aluno.get('data_nascimento')),
+    )
+    nome_objetivo = {
+        'hipertrofia': 'ganho de massa muscular',
+        'emagrecimento': 'emagrecimento',
+        'condicionamento': 'condicionamento físico',
+        'saude': 'saúde geral',
+    }.get(objetivo.lower(), objetivo)
+    duracao = 'meia hora' if minutos == 30 else ('uma hora' if minutos == 60 else f'{minutos} minutos')
+    frase_plano = (
+        f'Separei {len(fichas)} treinos de {duracao} por sessão, com foco em {nome_objetivo}.'
+    )
+    personalidade = personalidades.PERSONALIDADES[codigo_personalidade]
+    if personalidade['aberturas']:
+        indice = (dias + minutos + len(fichas)) % len(personalidade['aberturas'])
+        apresentacao = f"{personalidade['aberturas'][indice]} {frase_plano}"
+    else:
+        apresentacao = f"Montei sua proposta: {frase_plano}"
+
     return {'titulo': str(opcoes.get('titulo') or f'Plano semanal — {plano["divisao"]}')[:100],
-            'objetivo': str(perfil.get('objetivo') or aluno.get('objetivo') or 'saude')[:30],
+            'objetivo': objetivo, 'apresentacao': apresentacao,
             'dias_por_semana': dias, 'dias_escolhidos': [f['dia'] for f in fichas],
             'minutos_por_sessao': minutos, 'divisao': plano['divisao'], 'observacoes': plano['observacoes'],
             'fichas': fichas, 'plano_id_edicao': plano_alvo_id, 'emitido_em': int(time.time())}

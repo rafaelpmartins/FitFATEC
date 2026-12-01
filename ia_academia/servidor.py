@@ -630,6 +630,56 @@ def logout():
     return jsonify({"mensagem": "Logout realizado com sucesso."}), 200
 
 
+@app.delete("/api/conta")
+@login_obrigatorio
+def api_excluir_conta():
+    """Exclui somente a conta autenticada, após confirmar a senha atual."""
+    senha = (request.get_json(silent=True) or {}).get("senha")
+    if not isinstance(senha, str) or not senha:
+        return jsonify({"erro": "Informe sua senha para excluir a conta."}), 400
+
+    aluno_id = session["usuario"]["id_aluno"]
+    conn = get_db_connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute("SELECT senha_hash FROM aluno WHERE id_aluno = %s FOR UPDATE", (aluno_id,))
+        aluno = cursor.fetchone()
+        if not aluno or not aluno.get("senha_hash") or not verificar_senha(senha, aluno["senha_hash"]):
+            conn.rollback()
+            return jsonify({"erro": "Senha incorreta."}), 403
+
+        # Remova primeiro as referências com ON DELETE RESTRICT. Os demais dados
+        # são vinculados em cascata ou explicitamente removidos nesta transação.
+        cursor.execute("""DELETE e FROM treino_recorrencia_excecao e
+                          JOIN treino_recorrencia r ON r.id = e.recorrencia_id
+                          WHERE r.aluno_id = %s""", (aluno_id,))
+        cursor.execute("DELETE FROM agendamento WHERE id_aluno = %s", (aluno_id,))
+        cursor.execute("DELETE FROM treino_recorrencia WHERE aluno_id = %s", (aluno_id,))
+        cursor.execute("DELETE FROM treino_execucoes WHERE aluno_id = %s", (aluno_id,))
+        cursor.execute("DELETE FROM chat_mensagens WHERE id_aluno = %s", (aluno_id,))
+        if DEMO_ONLINE:
+            cursor.execute("DELETE FROM demo_avatar WHERE aluno_id = %s", (aluno_id,))
+        cursor.execute("DELETE FROM treinos WHERE aluno_id = %s", (aluno_id,))
+        cursor.execute("DELETE FROM plano_treino WHERE aluno_id = %s", (aluno_id,))
+        cursor.execute("DELETE FROM aluno WHERE id_aluno = %s", (aluno_id,))
+        if cursor.rowcount != 1:
+            conn.rollback()
+            return jsonify({"erro": "Não foi possível excluir a conta."}), 409
+        conn.commit()
+    except Error:
+        conn.rollback()
+        app.logger.exception("Falha ao excluir a conta autenticada.")
+        return jsonify({"erro": "Não foi possível excluir a conta. Tente novamente."}), 500
+    finally:
+        if cursor:
+            cursor.close()
+        conn.close()
+
+    session.clear()
+    return jsonify({"ok": True, "mensagem": "Conta excluída."}), 200
+
+
 @app.get("/api/me")
 @login_obrigatorio
 def api_me():

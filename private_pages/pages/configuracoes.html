@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Configurações — FitFATEC</title><link rel="stylesheet" href="/CSS.css?v=2b9c654"><link rel="stylesheet" href="/sidebar.css?v=2b9c654">
-<script src="/visual.js?v=2b9c654" defer></script><script src="/sidebar.js?v=2b9c654" defer></script>
+<script src="/visual.js?v=conta-semanal-1" defer></script><script src="/sidebar.js?v=conta-semanal-1" defer></script>
 <style>
 .config-main{max-width:950px!important;margin-right:auto;display:block!important}
 .config-card{border:1px solid var(--borda);border-radius:12px;padding:20px;background:var(--bg-card);margin-bottom:16px;}
@@ -23,7 +23,15 @@
 </section>
 <button type="submit" class="fit-btn-primary" id="configSalvar">Salvar configurações</button>
 <p id="configEstado" role="status" class="config-desc"></p>
-</form></main>
+</form>
+<section class="config-card" style="margin-top:20px;">
+<h2 class="fit-card-title">Conta</h2>
+<p class="config-desc">Excluir sua conta também remove seus treinos, agendamentos e mensagens salvos. Esta ação não pode ser desfeita.</p>
+<form id="formExcluirConta" style="display:flex;flex-wrap:wrap;gap:10px;align-items:end;">
+<label style="display:grid;gap:6px;flex:1;min-width:220px;">Confirme sua senha<input id="senhaExcluirConta" type="password" autocomplete="current-password" required style="padding:10px;background:var(--bg-input);color:var(--text-primary);border:1px solid var(--borda-forte);border-radius:9px;"></label>
+<button type="submit" class="fit-btn-outline-orange" id="botaoExcluirConta">Excluir minha conta</button>
+</form><p id="estadoExcluirConta" role="status" class="config-desc"></p>
+</section></main>
 <script>
 window.addEventListener('DOMContentLoaded',async()=>{
  const el=id=>document.getElementById(id),st=el('configEstado');
@@ -49,6 +57,15 @@ window.addEventListener('DOMContentLoaded',async()=>{
      await FitApp.sessao.init();st.textContent='Configurações salvas.';FitApp.ui.toast('Configurações salvas','sucesso');
    }catch(error){st.textContent='Falha ao salvar: '+error.message;FitApp.ui.toast(error.message,'erro');}
    finally{botao.disabled=false;}
+ });
+ el('formExcluirConta').addEventListener('submit',async e=>{
+   e.preventDefault();
+   if(!window.confirm('Excluir sua conta e todos os dados associados? Esta ação não pode ser desfeita.'))return;
+   const botao=el('botaoExcluirConta'),estado=el('estadoExcluirConta');botao.disabled=true;estado.textContent='';
+   try{
+     await FitApp.api('/api/conta',{method:'DELETE',body:{senha:el('senhaExcluirConta').value}});
+     window.location.replace('/pages/conta.html');
+   }catch(error){estado.textContent=error.message;FitApp.ui.toast(error.message,'erro');botao.disabled=false;}
  });
 });
 </script></body></html>
