@@ -110,8 +110,6 @@ def proteger_paginas_privadas():
         if not aluno:
             session.clear()
             return redirect("/pages/conta.html")
-        if avaliacao_inicial.precisa_configurar(aluno):
-            return redirect("/inicio")
         destino = request.path.removeprefix("/pages/").removesuffix(".html")
         return redirect(f"/app-page/{destino}")
     if request.path == "/index.html" and "usuario" in session:
@@ -468,8 +466,6 @@ def servir_pagina_privada(pagina):
     if not aluno:
         session.clear()
         return redirect("/pages/conta.html")
-    if avaliacao_inicial.precisa_configurar(aluno):
-        return redirect("/inicio")
     return _enviar_pagina_privada(os.path.join(PRIVATE_PAGES_DIR, "pages"), f"{pagina}.html")
 
 
@@ -1465,6 +1461,21 @@ def avatar_demo(uid):
 
 
 # ---------------------------------------------------------------- Treinos
+def _bloquear_se_configuracao_pendente():
+    """Evita criar ou salvar treinos antes da confirmação do perfil inicial."""
+    id_aluno = session["usuario"]["id_aluno"]
+    try:
+        aluno = buscar_aluno_por_id(id_aluno)
+    except Error:
+        return jsonify({"erro": "Não foi possível validar o perfil."}), 503
+    if not aluno:
+        session.clear()
+        return jsonify({"erro": "Sessão inválida."}), 401
+    if avaliacao_inicial.precisa_configurar(aluno):
+        return jsonify({"erro": "Conclua a configuração inicial antes de gerar ou salvar treinos."}), 409
+    return None
+
+
 @app.get("/api/treinos")
 @login_obrigatorio
 def api_treinos():
@@ -1548,6 +1559,9 @@ def api_cor_treino_avulso(treino_id):
 @app.post("/api/planos/previsualizar")
 @login_obrigatorio
 def api_previsualizar_plano():
+    bloqueio = _bloquear_se_configuracao_pendente()
+    if bloqueio:
+        return bloqueio
     aluno_id = session['usuario']['id_aluno']
     try:
         aluno = buscar_aluno_por_id(aluno_id)
@@ -1570,6 +1584,9 @@ def api_previsualizar_plano():
 @app.post("/api/planos/salvar")
 @login_obrigatorio
 def api_salvar_plano_aprovado():
+    bloqueio = _bloquear_se_configuracao_pendente()
+    if bloqueio:
+        return bloqueio
     dados = request.get_json(silent=True) or {}
     preview = dados.get('preview')
     aluno_id = session['usuario']['id_aluno']
@@ -1596,6 +1613,9 @@ def api_gerar_treino_kiara():
 @app.post("/api/treinos/salvar-do-chat")
 @login_obrigatorio
 def api_salvar_treino_do_chat():
+    bloqueio = _bloquear_se_configuracao_pendente()
+    if bloqueio:
+        return bloqueio
     corpo = request.get_json(silent=True) or {}
     texto_treino = (corpo.get("texto") or "").strip()
     # Duas ou mais seções por dia são um plano, não uma ficha individual.
@@ -1750,6 +1770,9 @@ def api_salvar_treino_do_chat():
 @app.post("/api/treinos")
 @login_obrigatorio
 def api_criar_treino():
+    bloqueio = _bloquear_se_configuracao_pendente()
+    if bloqueio:
+        return bloqueio
     corpo = request.get_json(silent=True) or {}
     id_aluno = session["usuario"]["id_aluno"]
 

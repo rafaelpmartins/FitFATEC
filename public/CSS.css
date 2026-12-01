@@ -668,35 +668,8 @@ main {
   }
 }
 
-/* Validação de sessão não cobre nem esconde a página inteira. */
-.fit-auth-check {
-  position: fixed;
-  z-index: 99998;
-  top: 14px;
-  right: 14px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px 13px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  background: rgba(22, 24, 30, 0.94);
-  color: #e7e7ea;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
-  font-size: 0.82rem;
-}
-
-.fit-auth-check-spinner {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 15px;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #ff7e29;
-  border-radius: 50%;
-  animation: fitAuthSpin 0.8s linear infinite;
-}
-
-@keyframes fitAuthSpin { to { transform: rotate(360deg); } }
+/* O atributo hidden precisa prevalecer sobre os displays dos componentes. */
+[hidden] { display: none !important; }
 
 .fit-info-icon {
   display: inline-flex;

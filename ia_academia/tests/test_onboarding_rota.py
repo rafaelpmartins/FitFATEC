@@ -91,16 +91,66 @@ class TestOnboardingRota(unittest.TestCase):
         self.assertIn("window.enviarKiara = function", visual)
         self.assertIn("[data-kiara-message]", visual)
 
-    def test_telas_de_entrada_tem_feedback_visual_e_fallback_navegavel(self):
+    def test_telas_de_entrada_nao_exibem_transicao_escura(self):
         raiz = Path(__file__).resolve().parents[2]
         arquivos = [raiz / "public" / "index.html"]
         arquivos += list((raiz / "public" / "pages").glob("*.html"))
         for arquivo in arquivos:
             html = arquivo.read_text(encoding="utf-8")
             if "http-equiv=\"refresh\"" in html:
-                self.assertIn("bootstrap-loading.css", html, arquivo.name)
-                self.assertIn("fit-bootstrap-spinner", html, arquivo.name)
-                self.assertIn("Continuar", html, arquivo.name)
+                self.assertNotIn("bootstrap-loading.css", html, arquivo.name)
+                self.assertNotIn("fit-bootstrap-spinner", html, arquivo.name)
+                self.assertIn("<a href=", html, arquivo.name)
+
+    @patch("servidor.get_db_connection")
+    @patch("servidor.buscar_aluno_por_id")
+    def test_nao_gera_plano_antes_de_concluir_configuracao(self, buscar_aluno, conexao):
+        buscar_aluno.return_value = {
+            "id_aluno": 42, "nivel": None, "objetivo": None,
+            "treinos_semana": None, "data_nascimento": None,
+            "personalidade": None,
+        }
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 42}
+
+        resp = self.client.post("/api/planos/previsualizar", json={})
+
+        self.assertEqual(resp.status_code, 409)
+        self.assertIn("configuração inicial", resp.get_json()["erro"])
+        conexao.assert_not_called()
+
+    @patch("servidor.get_db_connection")
+    @patch("servidor.buscar_aluno_por_id")
+    def test_todas_rotas_de_criacao_bloqueiam_perfil_incompleto(self, buscar_aluno, conexao):
+        buscar_aluno.return_value = {
+            "id_aluno": 42, "nivel": None, "objetivo": None,
+            "treinos_semana": None, "data_nascimento": None,
+            "personalidade": None,
+        }
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 42}
+
+        for rota, corpo in (
+            ("/api/planos/salvar", {}),
+            ("/api/treinos/salvar-do-chat", {"texto": ""}),
+            ("/api/treinos", {}),
+            ("/api/treinos/gerar-kiara", {}),
+        ):
+            with self.subTest(rota=rota):
+                resp = self.client.post(rota, json=corpo)
+                self.assertEqual(resp.status_code, 409)
+        conexao.assert_not_called()
+
+    def test_atalhos_de_treino_sao_ocultos_durante_onboarding(self):
+        raiz = Path(__file__).resolve().parents[2]
+        pagina = (raiz / "private_pages" / "index.html").read_text(encoding="utf-8")
+        visual = (raiz / "public" / "visual.js").read_text(encoding="utf-8")
+        css = (raiz / "public" / "CSS.css").read_text(encoding="utf-8")
+        self.assertIn('document.querySelector(".sugestoes")', visual)
+        self.assertIn('document.querySelector(".kiara-quick-links")', visual)
+        self.assertIn('atalhosOnboarding.forEach((elemento) => elemento.setAttribute("hidden", ""))', visual)
+        self.assertIn("[hidden] { display: none !important; }", css)
+        self.assertIn("data-abrir-plano-semanal", pagina)
 
 
 if __name__ == "__main__":

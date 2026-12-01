@@ -112,6 +112,20 @@ class TestSession(unittest.TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(resp.headers["Location"], "/pages/conta.html")
 
+    @patch("servidor.buscar_aluno_por_id", return_value={
+        "id_aluno": 5, "nivel": None, "objetivo": None,
+        "treinos_semana": None, "data_nascimento": None,
+        "personalidade": None,
+    })
+    def test_links_do_menu_abrem_com_perfil_ainda_em_configuracao(self, _):
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 5}
+        for pagina in ("treinos", "agendamentos", "perfil", "configuracoes"):
+            with self.subTest(pagina=pagina):
+                resp = self.client.get(f"/app-page/{pagina}")
+                self.assertEqual(resp.status_code, 200)
+                resp.close()
+
 
 if __name__ == "__main__":
     unittest.main()

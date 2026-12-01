@@ -37,11 +37,6 @@
       aluno: null,
       init: async function () {
         const naTelaLogin = window.location.pathname.endsWith("conta.html") || window.location.pathname === "/conta";
-        const estado = document.createElement("div");
-        estado.className = "fit-auth-check";
-        estado.setAttribute("role", "status");
-        estado.innerHTML = '<span class="fit-auth-check-spinner" aria-hidden="true"></span><span>Conectando ao FitFATEC…</span>';
-        document.body.appendChild(estado);
         const controle = new AbortController();
         const prazo = setTimeout(() => controle.abort(), 12000);
         try {
@@ -61,12 +56,8 @@
             window.location.href = "/pages/conta.html";
             return null;
           }
-          if (!naTelaLogin) {
-            window.FitApp.ui.toast("Não foi possível validar sua sessão agora. Tente novamente em instantes.", "erro");
-          }
         } finally {
           clearTimeout(prazo);
-          estado.remove();
         }
         return this.aluno;
       },
@@ -145,16 +136,7 @@
     },
 
     auth: {
-      iniciarTransicaoLogin: function (nomeUsuario) {
-        const primeiroNome = (nomeUsuario || "Aluno").split(" ")[0];
-        const estado = document.createElement("div");
-        estado.className = "fit-auth-check";
-        estado.setAttribute("role", "status");
-        estado.innerHTML = '<span class="fit-auth-check-spinner" aria-hidden="true"></span>';
-        const texto = document.createElement("span");
-        texto.textContent = `Bem-vindo, ${primeiroNome}! Abrindo o painel…`;
-        estado.appendChild(texto);
-        document.body.appendChild(estado);
+      iniciarTransicaoLogin: function () {
         window.location.href = "/inicio";
       },
       fazerLogin: async function (identificador, senha) {
@@ -163,8 +145,7 @@
             method: "POST",
             body: { email: identificador, matricula: identificador, identificador, senha }
           });
-          const nome = res.usuario && res.usuario.nome ? res.usuario.nome : "Aluno";
-          this.iniciarTransicaoLogin(nome);
+          this.iniciarTransicaoLogin();
         } catch (err) {
           window.FitApp.ui.toast(err.message || "Credenciais inválidas.", "erro");
         }
@@ -659,6 +640,13 @@
       return div;
     }
 
+    const atalhosOnboarding = boxMensagens && window.FitApp.sessao.aluno ? [
+      document.querySelector(".sugestoes"),
+      document.querySelector(".kiara-quick-links"),
+      document.getElementById("limparConversa")
+    ].filter(Boolean) : [];
+    atalhosOnboarding.forEach((elemento) => elemento.setAttribute("hidden", ""));
+
     if (boxMensagens && window.FitApp.sessao.aluno) {
       try {
         const histRes = await window.FitApp.api("/api/chat/historico");
@@ -680,13 +668,14 @@
           // não fica na frente da etapa atual e as opções voltam após recarga.
           boxMensagens.replaceChildren();
           window.FitApp.historicoChat = [];
-          document.querySelector(".sugestoes")?.setAttribute("hidden", "");
-          document.getElementById("limparConversa")?.setAttribute("hidden", "");
           adicionarMensagem(boasVindas.mensagem, "bot", false, boasVindas.opcoes, boasVindas.etapa);
           atualizarIndicadorIA("configuracao");
+        } else {
+          atalhosOnboarding.forEach((elemento) => elemento.removeAttribute("hidden"));
         }
       } catch (err) {
         if (err.status === 401) window.location.href = "/pages/conta.html";
+        else atalhosOnboarding.forEach((elemento) => elemento.removeAttribute("hidden"));
       }
     }
 
@@ -750,6 +739,7 @@
           window.FitApp.historicoChat.push({ role: "assistant", content: respostaTexto });
           if (res.avaliacao_pendente === false) {
             document.querySelector(".sugestoes")?.removeAttribute("hidden");
+            document.querySelector(".kiara-quick-links")?.removeAttribute("hidden");
             document.getElementById("limparConversa")?.removeAttribute("hidden");
           }
           atualizarIndicadorIA(res.modo, res.ia_aviso);

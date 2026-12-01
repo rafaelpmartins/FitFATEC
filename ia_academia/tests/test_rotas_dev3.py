@@ -10,6 +10,7 @@ from treinos import plano_semanal
 SESSAO = {"id_aluno": 17, "nome": "Ana", "matricula": "20260017"}
 ALUNO_DB = {"id_aluno": 17, "nome": "Ana", "objetivo": "Emagrecimento", "nivel": "Iniciante",
             "treinos_semana": 4, "personalidade": "padrao", "data_nascimento": None}
+ALUNO_DB_CONFIGURADO = dict(ALUNO_DB, data_nascimento=date(1995, 5, 10))
 CHAT = {"aluno": {"idade": 22, "objetivo": "Emagrecimento", "nivel": "Iniciante", "frequencia_semanal": 3},
         "historico": [{"role": "user", "content": "oi"}]}
 AMANHA = date.today() + timedelta(days=1)
@@ -23,7 +24,7 @@ class BaseRotas(unittest.TestCase):
 
 
 @patch.object(servidor, 'get_db_connection', MagicMock())
-@patch.object(servidor, 'buscar_aluno_por_id', return_value=dict(ALUNO_DB))
+@patch.object(servidor, 'buscar_aluno_por_id', return_value=dict(ALUNO_DB_CONFIGURADO))
 class TestGerarPlano(BaseRotas):
     def test_previa_nao_salva_automaticamente(self, _):
         resp=self.client.post('/api/planos/previsualizar',json={'dias_por_semana':3,'minutos_por_sessao':30})
@@ -121,17 +122,19 @@ class TestPerfilDataNascimento(BaseRotas):
 
 class TestTreinoDeHoje(BaseRotas):
     @patch.object(servidor, "buscar_aluno_por_id", return_value=dict(ALUNO_DB))
-    def test_painel_procura_o_dia_em_portugues(self, _):
+    def test_painel_consulta_agendamentos_na_data_local(self, _):
         conn = MagicMock()
         conn.cursor.return_value.fetchone.return_value = None
         conn.cursor.return_value.fetchall.return_value = []
-        with patch.object(servidor, "get_db_connection", return_value=conn):
+        hoje = date.today()
+        with patch.object(servidor, "get_db_connection", return_value=conn), \
+             patch.object(servidor, "data_atual_app", return_value=hoje):
             resp = self.client.get("/api/dashboard")
         self.assertEqual(resp.status_code, 200)
         consulta, parametros = conn.cursor.return_value.execute.call_args_list[0].args
         self.assertIn("JOIN treinos", consulta)
-        self.assertIn("data_treino = CURDATE()", consulta)
-        self.assertEqual(parametros, (17,))
+        self.assertIn("a.data_treino = %s", consulta)
+        self.assertEqual(parametros, (17, hoje))
 
 
 if __name__ == "__main__":
