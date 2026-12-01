@@ -173,13 +173,13 @@ class TestOnboardingRota(unittest.TestCase):
             self.assertIsNone(retorno)
             self.assertNotIn("avaliacao_inicial", session)
 
-    def test_raiz_mantem_entrada_util_sem_redirecionar_para_tela_vazia(self):
+    def test_raiz_redireciona_automaticamente_sem_cartao_intermediario(self):
         raiz = Path(__file__).resolve().parents[2]
         pagina = (raiz / "public" / "index.html").read_text(encoding="utf-8")
-        self.assertNotIn('window.location.replace("/inicio")', pagina)
-        self.assertNotIn('http-equiv="refresh"', pagina)
-        self.assertIn("Entrar ou criar conta", pagina)
-        self.assertIn('<a href="/inicio">Entrar ou criar conta</a>', pagina)
+        self.assertIn('window.location.replace("/inicio")', pagina)
+        self.assertIn('http-equiv="refresh" content="0;url=/inicio"', pagina)
+        self.assertNotIn("Entrar ou criar conta", pagina)
+        self.assertIn("<noscript>", pagina)
 
     def test_link_de_meus_treinos_tem_aparencia_de_botao(self):
         raiz = Path(__file__).resolve().parents[2]
