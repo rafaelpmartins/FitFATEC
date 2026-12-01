@@ -133,15 +133,10 @@ def criar_previa(conn, aluno, opcoes):
         'saude': 'saúde geral',
     }.get(objetivo.lower(), objetivo)
     duracao = 'meia hora' if minutos == 30 else ('uma hora' if minutos == 60 else f'{minutos} minutos')
-    frase_plano = (
-        f'Separei {len(fichas)} treinos de {duracao} por sessão, com foco em {nome_objetivo}.'
-    )
     personalidade = personalidades.PERSONALIDADES[codigo_personalidade]
-    if personalidade['aberturas']:
-        indice = (dias + minutos + len(fichas)) % len(personalidade['aberturas'])
-        apresentacao = f"{personalidade['aberturas'][indice]} {frase_plano}"
-    else:
-        apresentacao = f"Montei sua proposta: {frase_plano}"
+    abertura = personalidade.get('abertura_plano') or 'Vamos organizar sua semana de treinos.'
+    resumo = personalidade.get('resumo_plano') or 'Preparei {dias} treinos de {duracao} cada, com foco em {objetivo}.'
+    apresentacao = f"{abertura} {resumo.format(dias=len(fichas), duracao=duracao, objetivo=nome_objetivo)}"
 
     return {'titulo': str(opcoes.get('titulo') or f'Plano semanal — {plano["divisao"]}')[:100],
             'objetivo': objetivo, 'apresentacao': apresentacao,

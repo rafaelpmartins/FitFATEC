@@ -40,7 +40,17 @@ class TestGerarPlano(BaseRotas):
             resp=self.client.post('/api/planos/previsualizar',json={'dias_por_semana':3,'minutos_por_sessao':30})
         self.assertEqual(resp.status_code,200)
         frase=resp.get_json()['preview']['apresentacao']
-        self.assertIn('Bora, parça!',frase)
+        self.assertIn('Bora construir esse shape',frase)
+        self.assertIn('3 treinos de meia hora',frase)
+        self.assertIn('emagrecimento',frase)
+
+    def test_previa_nerd_usa_linguagem_de_quest_e_inclui_dados(self, _):
+        aluno = dict(ALUNO_DB_CONFIGURADO, personalidade='nerd')
+        with patch.object(servidor, 'buscar_aluno_por_id', return_value=aluno):
+            resp=self.client.post('/api/planos/previsualizar',json={'dias_por_semana':3,'minutos_por_sessao':30})
+        self.assertEqual(resp.status_code,200)
+        frase=resp.get_json()['preview']['apresentacao']
+        self.assertIn('grind de XP físico',frase)
         self.assertIn('3 treinos de meia hora',frase)
         self.assertIn('emagrecimento',frase)
 

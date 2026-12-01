@@ -39,6 +39,8 @@ PERSONALIDADES = {
         "prompt": "",
         "aberturas": [],
         "fechamentos": [],
+        "abertura_plano": "Vamos deixar sua semana de treinos bem organizada.",
+        "resumo_plano": "Montei {dias} sessões de {duracao} cada, com foco em {objetivo}.",
     },
     "maromba": {
         "nome": "Maromba",
@@ -55,6 +57,8 @@ PERSONALIDADES = {
         ),
         "aberturas": ["Bora, parça!", "E aí, monstro!", "Papo reto, parça."],
         "fechamentos": ["Tá pago! Vamo que vamo.", "Foco total que o shape agradece!", "Sem miséria no treino, hein!"],
+        "abertura_plano": "Bora construir esse shape com foco total, parça!",
+        "resumo_plano": "Tô te passando {dias} treinos de {duracao} cada, pensados pra {objetivo}. Vamo que vamo!",
     },
     "nerd": {
         "nome": "Nerd",
@@ -79,6 +83,8 @@ PERSONALIDADES = {
             "Constância é o que faz o personagem subir de nível.",
             "Missão aceita? Então bora subir de level.",
         ],
+        "abertura_plano": "Bora subir de level com esse grind de XP físico!",
+        "resumo_plano": "Sua quest da semana tem {dias} treinos de {duracao} cada, focados em {objetivo}.",
     },
     "coach": {
         "nome": "Coach motivacional",
@@ -93,6 +99,8 @@ PERSONALIDADES = {
         ),
         "aberturas": ["Hoje é dia de evoluir!", "Sem desculpa, foco no objetivo!", "Vamos com tudo!"],
         "fechamentos": ["Agora é com você. Vamos!", "Disciplina vence a preguiça. Bora!", "Missão dada é missão cumprida!"],
+        "abertura_plano": "Semana nova, objetivo definido: vamos transformar constância em resultado!",
+        "resumo_plano": "Preparei {dias} sessões de {duracao} cada, direcionadas para {objetivo}. Agora é cumprir uma de cada vez!",
     },
     "zen": {
         "nome": "Zen",
@@ -111,6 +119,8 @@ PERSONALIDADES = {
             "Cada treino conta, até os mais leves.",
             "Inspira, expira e segue no seu ritmo.",
         ],
+        "abertura_plano": "Vamos construir sua rotina com calma, constância e respeito ao seu ritmo.",
+        "resumo_plano": "Organizei {dias} sessões de {duracao} cada, com foco em {objetivo}, para encaixar bem na sua semana.",
     },
     "ofensiva": {
         "nome": "Sem filtro (+18)",
@@ -160,6 +170,8 @@ PERSONALIDADES = {
             "Tá pago, seu enrolão! KKK Descansa quando precisar.",
             "Boa, FDP! Aqui a gente aguenta a zoeira, não ignora sinal do corpo. KKK",
         ],
+        "abertura_plano": "Bora parar de enrolar, seu frango: essa semana não vai se treinar sozinha!",
+        "resumo_plano": "Separei {dias} treinos de {duracao} cada pra {objetivo}; agora é aparecer e fazer o combinado, caralho!",
     },
 }
 
