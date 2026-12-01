@@ -15,9 +15,9 @@
   const svg=(path)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
   const links=[
     ['home','Início','/inicio'],
-    ['treinos','Meus treinos','/pages/treinos.html'],
-    ['agendamentos','Agendamentos','/pages/agendamentos.html'],
-    ['perfil','Meu perfil','/pages/perfil.html'],
+    ['treinos','Meus treinos','/app-page/treinos'],
+    ['agendamentos','Agendamentos','/app-page/agendamentos'],
+    ['perfil','Meu perfil','/app-page/perfil'],
   ];
   aside.innerHTML=`
     <div class="fit-sidebar-top">
@@ -28,7 +28,7 @@
       ${links.map(([id,text,href])=>`<a href="${href}" class="sidebar-link${page===id?' ativo':''}" ${page===id?'aria-current="page"':''} title="${text}">${svg(icones[id])}<span class="sidebar-label">${text}</span></a>`).join('')}
     </nav>
     <div class="sidebar-footer" id="sidebarUserActions">
-      <a href="/pages/configuracoes.html" class="sidebar-link sidebar-settings${page==='configuracoes'?' ativo':''}" ${page==='configuracoes'?'aria-current="page"':''} title="Configurações">${svg(icones.settings)}<span class="sidebar-label">Configurações</span></a>
+      <a href="/app-page/configuracoes" class="sidebar-link sidebar-settings${page==='configuracoes'?' ativo':''}" ${page==='configuracoes'?'aria-current="page"':''} title="Configurações">${svg(icones.settings)}<span class="sidebar-label">Configurações</span></a>
       <a id="navAuthBtn" href="/pages/conta.html" class="fit-btn-auth" title="Meu perfil"><span>Entrar</span></a>
       <button id="navLogoutBtn" type="button" class="fit-btn-auth" title="Sair da conta">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>

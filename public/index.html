@@ -3,15 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="refresh" content="0;url=/inicio">
   <title>FitFATEC</title>
 </head>
-<body>
-  <p>Verificando acesso…</p>
-  <script>
-    fetch("/api/me", { credentials: "same-origin", cache: "no-store" })
-      .then(res => location.replace(res.ok ? "/inicio" : "/pages/conta.html"))
-      .catch(() => location.replace("/pages/conta.html"));
-  </script>
+<body data-auth-target="/inicio">
+  <p><a href="/inicio">Abrindo o FitFATEC…</a></p>
 </body>
 </html>

@@ -396,7 +396,7 @@
         if(individual)acoes.append(controleCor('individual',t.id,t.cor_hex));
         acoes.append(
           acaoIcone('editar',`Editar ${t.titulo} com a Kiara`,`/inicio?editar_treino=${t.id}`),
-          acaoIcone('calendario',`Agendar ${t.titulo}`,`/pages/agendamentos.html?treino=${t.id}`),
+          acaoIcone('calendario',`Agendar ${t.titulo}`,`/app-page/agendamentos?treino=${t.id}`),
           acaoIcone('excluir',`Excluir ficha ${t.titulo}`,()=>excluirDaBiblioteca('ficha',t.id,t.titulo),true)
         );
         ficha.append(acoes);return ficha;
@@ -407,7 +407,7 @@
         const acoes=document.createElement('div');acoes.className='fit-grupo-acoes';
         acoes.append(
           acaoIcone('editar',`Revisar plano ${g.nome} com a Kiara`,`/inicio?revisar_plano=${id}`),
-          acaoIcone('calendario',`Agendar o plano ${g.nome}`,`/pages/agendamentos.html?plano=${id}`),
+          acaoIcone('calendario',`Agendar o plano ${g.nome}`,`/app-page/agendamentos?plano=${id}`),
           acaoIcone('excluir',`Excluir plano ${g.nome}`,()=>excluirDaBiblioteca('plano',id,g.nome),true)
         );cab.append(acoes);
         const grid=document.createElement('div');grid.className='fit-fichas-grid';

@@ -112,6 +112,10 @@ def proteger_paginas_privadas():
             return redirect("/pages/conta.html")
         if avaliacao_inicial.precisa_configurar(aluno):
             return redirect("/inicio")
+        destino = request.path.removeprefix("/pages/").removesuffix(".html")
+        return redirect(f"/app-page/{destino}")
+    if request.path == "/index.html" and "usuario" in session:
+        return redirect("/inicio")
 
 
 @app.after_request
@@ -679,7 +683,10 @@ def api_kiara_inicio():
     if not avaliacao_inicial.precisa_configurar(aluno):
         session.pop("avaliacao_inicial", None)
         return jsonify({"pendente": False})
-    estado = session.get("avaliacao_inicial") or avaliacao_inicial.criar_estado(aluno)
+    estado = avaliacao_inicial.atualizar_estado(
+        session.get("avaliacao_inicial") or avaliacao_inicial.criar_estado(aluno, perguntar_nascimento=True),
+        aluno,
+    )
     session["avaliacao_inicial"] = estado
     return jsonify({"pendente": True, "mensagem": avaliacao_inicial.pergunta(estado),
                     "opcoes": avaliacao_inicial.opcoes(estado, permitir_pular=False), "etapa": estado["etapa"]})
@@ -696,7 +703,9 @@ def _responder_avaliacao_inicial(usuario, mensagem):
     if not estado:
         if not avaliacao_inicial.precisa_configurar(aluno):
             return None
-        estado = avaliacao_inicial.criar_estado(aluno)
+        estado = avaliacao_inicial.criar_estado(aluno, perguntar_nascimento=True)
+    else:
+        estado = avaliacao_inicial.atualizar_estado(estado, aluno)
     idade = personalidades.calcular_idade(aluno.get("data_nascimento"))
     resposta, acao, estado = avaliacao_inicial.responder(
         estado, mensagem, idade=idade, permitir_pular=False

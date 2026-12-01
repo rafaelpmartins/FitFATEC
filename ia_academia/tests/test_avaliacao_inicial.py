@@ -1,6 +1,6 @@
 """Primeiro acesso: respostas guiadas, texto livre, revisão e +18."""
 import unittest
-from avaliacao_inicial import criar_estado, precisa_configurar, pergunta, responder, opcoes
+from avaliacao_inicial import criar_estado, precisa_configurar, pergunta, responder, opcoes, atualizar_estado
 
 
 class AvaliacaoInicialTest(unittest.TestCase):
@@ -55,6 +55,27 @@ class AvaliacaoInicialTest(unittest.TestCase):
         self.assertEqual(estado['etapa'], 'confirmacao')
         self.assertEqual(estado['dados']['personalidade'], 'ofensiva')
         self.assertEqual(estado['dados']['data_nascimento'], '2008-11-19')
+
+    def test_fluxo_inicial_pergunta_nascimento_antes_da_personalidade_e_salva(self):
+        estado = criar_estado({}, perguntar_nascimento=True)
+        for resposta in ('Estou começando', 'Emagrecer', '2 dias por semana', '45 minutos'):
+            _, _, estado = responder(estado, resposta, permitir_pular=False)
+        self.assertEqual(estado['etapa'], 'nascimento')
+        _, _, estado = responder(estado, 'Não informar agora', permitir_pular=False)
+        self.assertEqual(estado['etapa'], 'personalidade')
+        _, _, estado = responder(estado, 'Maromba', permitir_pular=False)
+        self.assertEqual(estado['etapa'], 'confirmacao')
+        _, acao, _ = responder(estado, 'Confirmar e salvar', permitir_pular=False)
+        self.assertEqual(acao, 'confirmar')
+
+    def test_migracao_do_onboarding_preserva_respostas_e_insere_nascimento(self):
+        estado = criar_estado({})
+        for resposta in ('Estou começando', 'Emagrecer', '2 dias por semana', '45 minutos'):
+            _, _, estado = responder(estado, resposta)
+        migrado = atualizar_estado(estado, {})
+        self.assertEqual(migrado['etapa'], 'nascimento')
+        self.assertEqual(migrado['dados']['objetivo'], 'Emagrecimento')
+        self.assertEqual(migrado['dados']['treinos_semana'], 2)
 
     def test_menor_nao_escolhe_mais_18(self):
         estado = criar_estado({})

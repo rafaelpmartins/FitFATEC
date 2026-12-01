@@ -96,6 +96,21 @@ class TestSession(unittest.TestCase):
         resp = self.client.post("/logout")
         self.assertEqual(resp.status_code, 200)
 
+    def test_pagina_privada_antiga_redireciona_para_rota_autenticada(self):
+        aluno = {"id_aluno": 5, "nivel": "Iniciante", "objetivo": "Emagrecimento",
+                 "treinos_semana": 3}
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 5}
+        with patch("servidor.buscar_aluno_por_id", return_value=aluno):
+            resp = self.client.get("/pages/perfil.html", follow_redirects=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn(b"Meu perfil", resp.data)
+
+    def test_pagina_privada_antiga_exige_login(self):
+        resp = self.client.get("/pages/perfil.html")
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.headers["Location"], "/pages/conta.html")
+
 
 if __name__ == "__main__":
     unittest.main()

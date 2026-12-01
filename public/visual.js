@@ -71,7 +71,7 @@
           ${avatarHtml}
           <span>${escapar(primeiroNome)}</span>
         `;
-        authBtn.href = "/pages/perfil.html";
+        authBtn.href = "/app-page/perfil";
 
         if (!document.getElementById("navLogoutBtn") && authBtn.parentNode) {
           const logoutBtn = document.createElement("button");
