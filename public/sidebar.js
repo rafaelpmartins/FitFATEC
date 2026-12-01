@@ -30,7 +30,12 @@
     <div class="sidebar-footer" id="sidebarUserActions">
       <a href="/pages/configuracoes.html" class="sidebar-link sidebar-settings${page==='configuracoes'?' ativo':''}" ${page==='configuracoes'?'aria-current="page"':''} title="Configurações">${svg(icones.settings)}<span class="sidebar-label">Configurações</span></a>
       <a id="navAuthBtn" href="/pages/conta.html" class="fit-btn-auth" title="Meu perfil"><span>Entrar</span></a>
+      <button id="navLogoutBtn" type="button" class="fit-btn-auth" title="Sair da conta">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <span>Sair</span>
+      </button>
     </div>`;
+  document.getElementById("navLogoutBtn")?.addEventListener("click", () => window.FitApp.auth.sair());
   const button=document.getElementById('sidebarToggle');
   const overlay=document.getElementById('sidebarBackdrop');
   const small=()=>window.matchMedia('(max-width: 740px)').matches;

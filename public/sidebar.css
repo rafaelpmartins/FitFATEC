@@ -27,6 +27,7 @@ body.fit-sidebar-layout.sidebar-collapsed { --sidebar-current-width: 72px; }
 .fit-sidebar-layout .sidebar-footer .fit-btn-auth {width:100%;justify-content:flex-start;min-height:43px;gap:12px;border:0;background:transparent;padding:10px 13px;white-space:nowrap;flex-shrink:0;margin-left:0!important;font-weight:500;}
 .fit-sidebar-layout .sidebar-footer .fit-btn-auth:hover {background:var(--bg-surface);}
 .fit-sidebar-layout .sidebar-footer .fit-btn-auth svg {flex-shrink:0;width:18px;height:18px;}
+.fit-sidebar-layout .sidebar-footer button.fit-btn-auth {font:inherit;text-align:left;cursor:pointer;}
 .fit-sidebar-layout.sidebar-collapsed .sidebar-brand,.fit-sidebar-layout.sidebar-collapsed .sidebar-label,.fit-sidebar-layout.sidebar-collapsed .sidebar-footer .fit-btn-auth span {display:none;}
 .fit-sidebar-layout.sidebar-collapsed .sidebar-top {justify-content:center;}
 .fit-sidebar-layout.sidebar-collapsed .fit-sidebar-top {justify-content:center;}

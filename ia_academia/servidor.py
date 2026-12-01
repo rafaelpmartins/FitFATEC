@@ -74,6 +74,20 @@ def proteger_demo():
         return _bloquear_se_limite([("chat:global", 60, 30), (f"chat:{uid}", 60, 10)])
 
 
+@app.before_request
+def proteger_paginas_privadas():
+    """Impede abrir diretamente as páginas do app sem uma sessão válida."""
+    paginas_privadas = {
+        "/index.html",
+        "/pages/treinos.html",
+        "/pages/agendamentos.html",
+        "/pages/perfil.html",
+        "/pages/configuracoes.html",
+    }
+    if request.path in paginas_privadas and "usuario" not in session:
+        return redirect("/pages/conta.html")
+
+
 @app.after_request
 def cabecalhos_demo(resposta):
     if DEMO_ONLINE:
