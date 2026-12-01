@@ -43,10 +43,12 @@ class TestSalvarContextoDoChat(unittest.TestCase):
     def test_pedido_reaproveita_dica_sem_chamar_gemini_ou_salvar_ficha(
         self, conexao, buscar, resumo, gemini
     ):
-        buscar.return_value = {"id_aluno": 17, "nome": "Teste", "personalidade": "padrao"}
+        buscar.return_value = {
+            "id_aluno": 17, "nome": "Teste", "personalidade": "padrao",
+            "nivel": "Iniciante", "objetivo": "Condicionamento físico", "treinos_semana": 3,
+        }
         with self.client.session_transaction() as sess:
             sess["usuario"] = {"id_aluno": 17, "nome": "Teste"}
-            sess["avaliacao_pulada"] = True
         historico = [
             {"role": "user", "content": "me passa um cardiozinho"},
             {"role": "assistant", "content": self.sugestao},

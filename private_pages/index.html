@@ -47,11 +47,11 @@ Como posso te ajudar hoje?</div>
     </div>
 
     <div class="sugestoes">
-      <button type="button" class="chip" onclick="enviarKiara('Gerar novo treino')">
+      <button type="button" class="chip" data-kiara-message="Gerar novo treino">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
         Gerar treino
       </button>
-      <button type="button" class="chip" onclick="window.abrirPlanoSemanal?.()">
+      <button type="button" class="chip" data-abrir-plano-semanal>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 2v4M16 2v4"/></svg>
         Gerar plano semanal
       </button>
@@ -78,12 +78,5 @@ Como posso te ajudar hoje?</div>
 
 </main>
 
-<script>
-  function enviarKiara(texto) {
-    document.getElementById('pergunta').value = texto;
-    document.getElementById('formChat').requestSubmit();
-  }
-
-</script>
 </body>
 </html>

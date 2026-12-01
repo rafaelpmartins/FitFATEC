@@ -1,0 +1,105 @@
+import unittest
+from datetime import date
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from servidor import app
+
+
+class TestOnboardingRota(unittest.TestCase):
+    def setUp(self):
+        self.client = app.test_client()
+
+    @patch("servidor.get_db_connection")
+    @patch("servidor.buscar_aluno_por_id")
+    def test_configuracao_completa_persiste_nascimento_personalidade_e_perfil(
+        self, buscar_aluno, conexao
+    ):
+        incompleto = {
+            "id_aluno": 42, "nome": "Conta de teste", "nivel": None,
+            "objetivo": None, "treinos_semana": None,
+            "minutos_por_sessao": None, "personalidade": None,
+            "data_nascimento": None,
+        }
+        completo = {
+            **incompleto, "nivel": "Iniciante", "objetivo": "Emagrecimento",
+            "treinos_semana": 3, "minutos_por_sessao": 45,
+            "personalidade": "maromba", "data_nascimento": date(1995, 5, 12),
+        }
+        chamadas = 0
+
+        def carregar_aluno(_id):
+            nonlocal chamadas
+            chamadas += 1
+            # 1 chamada de início + 7 respostas; após o UPDATE, retorna o perfil salvo.
+            return completo if chamadas >= 9 else incompleto
+
+        buscar_aluno.side_effect = carregar_aluno
+        conn = MagicMock()
+        cursor = MagicMock()
+        conn.cursor.return_value = cursor
+        conexao.return_value = conn
+        with self.client.session_transaction() as sess:
+            sess["usuario"] = {"id_aluno": 42, "nome": "Conta de teste"}
+
+        inicio = self.client.get("/api/kiara/inicio")
+        self.assertEqual(inicio.status_code, 200)
+        self.assertEqual(inicio.get_json()["etapa"], "experiencia")
+
+        for resposta, etapa in (
+            ("Estou começando", "objetivo"),
+            ("Emagrecer", "frequencia"),
+            ("3 dias por semana", "duracao"),
+            ("45 minutos", "nascimento"),
+            ("12/05/1995", "personalidade"),
+            ("Maromba", "confirmacao"),
+        ):
+            resp = self.client.post("/api/chat", json={
+                "historico": [{"role": "user", "content": resposta}],
+            })
+            self.assertEqual(resp.status_code, 200, resp.get_json())
+            dados = resp.get_json()
+            self.assertTrue(dados["avaliacao_pendente"])
+            self.assertEqual(dados["etapa"], etapa)
+
+        final = self.client.post("/api/chat", json={
+            "historico": [{"role": "user", "content": "Confirmar e salvar"}],
+        })
+        self.assertEqual(final.status_code, 200, final.get_json())
+        resultado = final.get_json()
+        self.assertFalse(resultado["avaliacao_pendente"])
+        self.assertEqual(resultado["usuario"]["objetivo"], "Emagrecimento")
+        self.assertEqual(resultado["usuario"]["personalidade"], "maromba")
+        self.assertEqual(resultado["usuario"]["data_nascimento"], "1995-05-12")
+        comandos = [chamada.args[0] for chamada in cursor.execute.call_args_list]
+        atualizacao = next(q for q in comandos if "UPDATE aluno SET objetivo" in q)
+        parametros = next(chamada.args[1] for chamada in cursor.execute.call_args_list
+                          if chamada.args[0] == atualizacao)
+        self.assertEqual(parametros, (
+            "Emagrecimento", "Iniciante", 3, 45, "maromba", "1995-05-12", 42
+        ))
+        conn.commit.assert_called()
+
+    def test_onboarding_nao_depende_de_javascript_inline(self):
+        raiz = Path(__file__).resolve().parents[2]
+        pagina = (raiz / "private_pages" / "index.html").read_text(encoding="utf-8")
+        visual = (raiz / "public" / "visual.js").read_text(encoding="utf-8")
+        self.assertNotIn("<script>", pagina)
+        self.assertNotIn("onclick=", pagina)
+        self.assertIn("window.enviarKiara = function", visual)
+        self.assertIn("[data-kiara-message]", visual)
+
+    def test_telas_de_entrada_tem_feedback_visual_e_fallback_navegavel(self):
+        raiz = Path(__file__).resolve().parents[2]
+        arquivos = [raiz / "public" / "index.html"]
+        arquivos += list((raiz / "public" / "pages").glob("*.html"))
+        for arquivo in arquivos:
+            html = arquivo.read_text(encoding="utf-8")
+            if "http-equiv=\"refresh\"" in html:
+                self.assertIn("bootstrap-loading.css", html, arquivo.name)
+                self.assertIn("fit-bootstrap-spinner", html, arquivo.name)
+                self.assertIn("Continuar", html, arquivo.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

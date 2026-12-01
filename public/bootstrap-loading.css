@@ -1,0 +1,48 @@
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body.fit-bootstrap-page {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at top, #20232b 0%, #111318 58%, #0b0c0f 100%);
+  color: #f4f4f5;
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.fit-bootstrap-card {
+  width: min(100%, 420px);
+  padding: 30px 28px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 18px;
+  background: rgba(25,27,33,.84);
+  box-shadow: 0 18px 60px rgba(0,0,0,.3);
+  text-align: center;
+}
+.fit-bootstrap-card h1 { margin: 0 0 8px; font-size: 1.25rem; }
+.fit-bootstrap-card p { margin: 0 0 18px; color: #b7bac3; }
+.fit-bootstrap-card a { color: #ff9a5c; font-weight: 650; }
+.fit-bootstrap-status {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 13px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 999px;
+  background: rgba(22,24,30,.92);
+  color: #e7e7ea;
+  font-size: .82rem;
+}
+.fit-bootstrap-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255,255,255,.25);
+  border-top-color: #ff7e29;
+  border-radius: 50%;
+  animation: fit-bootstrap-spin .8s linear infinite;
+}
+@keyframes fit-bootstrap-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .fit-bootstrap-spinner { animation-duration: 2s; } }

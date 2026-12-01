@@ -1,6 +1,15 @@
 (function () {
   "use strict";
 
+  // Também atende às opções do onboarding sem depender de script ou onclick inline.
+  window.enviarKiara = function (texto) {
+    const input = document.getElementById("pergunta");
+    const form = document.getElementById("formChat");
+    if (!input || !form || typeof texto !== "string") return;
+    input.value = texto;
+    form.requestSubmit();
+  };
+
   window.FitApp = {
     historicoChat: [],
 
@@ -28,8 +37,15 @@
       aluno: null,
       init: async function () {
         const naTelaLogin = window.location.pathname.endsWith("conta.html") || window.location.pathname === "/conta";
+        const estado = document.createElement("div");
+        estado.className = "fit-auth-check";
+        estado.setAttribute("role", "status");
+        estado.innerHTML = '<span class="fit-auth-check-spinner" aria-hidden="true"></span><span>Conectando ao FitFATEC…</span>';
+        document.body.appendChild(estado);
+        const controle = new AbortController();
+        const prazo = setTimeout(() => controle.abort(), 12000);
         try {
-          const res = await window.FitApp.api("/api/me");
+          const res = await window.FitApp.api("/api/me", { signal: controle.signal });
           this.aluno = res.usuario || res.aluno || null;
           if (this.aluno && naTelaLogin) {
             window.location.href = "/inicio";
@@ -48,6 +64,9 @@
           if (!naTelaLogin) {
             window.FitApp.ui.toast("Não foi possível validar sua sessão agora. Tente novamente em instantes.", "erro");
           }
+        } finally {
+          clearTimeout(prazo);
+          estado.remove();
         }
         return this.aluno;
       },
@@ -128,27 +147,15 @@
     auth: {
       iniciarTransicaoLogin: function (nomeUsuario) {
         const primeiroNome = (nomeUsuario || "Aluno").split(" ")[0];
-        const overlay = document.createElement("div");
-        overlay.className = "fit-transition-overlay";
-        overlay.innerHTML = `
-          <div class="fit-transition-logo">
-            <img src="/img/kiara-logo.png" alt="FitFATEC" width="44" height="44">
-            <span><span class="brand-fit">Fit</span><span class="brand-fatec">FATEC</span></span>
-          </div>
-          <div class="fit-transition-bar">
-            <div class="fit-transition-bar-fill"></div>
-          </div>
-          <div class="fit-transition-text">Bem-vindo de volta, ${primeiroNome}! Preparando seu painel...</div>
-        `;
-        document.body.appendChild(overlay);
-
-        requestAnimationFrame(() => {
-          overlay.classList.add("ativo");
-        });
-
-        setTimeout(() => {
-          window.location.href = "/inicio";
-        }, 850);
+        const estado = document.createElement("div");
+        estado.className = "fit-auth-check";
+        estado.setAttribute("role", "status");
+        estado.innerHTML = '<span class="fit-auth-check-spinner" aria-hidden="true"></span>';
+        const texto = document.createElement("span");
+        texto.textContent = `Bem-vindo, ${primeiroNome}! Abrindo o painel…`;
+        estado.appendChild(texto);
+        document.body.appendChild(estado);
+        window.location.href = "/inicio";
       },
       fazerLogin: async function (identificador, senha) {
         try {
@@ -219,6 +226,13 @@
   };
 
   document.addEventListener("DOMContentLoaded", async () => {
+    document.querySelectorAll("[data-kiara-message]").forEach((botao) => {
+      botao.addEventListener("click", () => window.enviarKiara(botao.dataset.kiaraMessage));
+    });
+    document.querySelector("[data-abrir-plano-semanal]")?.addEventListener("click", () => {
+      window.abrirPlanoSemanal?.();
+    });
+
     await window.FitApp.sessao.init();
 
     const form = document.getElementById("formChat");

@@ -20,8 +20,10 @@ class TestConversaoCardioIntervalado(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
         with self.client.session_transaction() as sess:
-            sess["usuario"] = {"id_aluno": 17, "nome": "Teste"}
-            sess["avaliacao_pulada"] = True
+            sess["usuario"] = {
+                "id_aluno": 17, "nome": "Teste", "nivel": "Iniciante",
+                "objetivo": "Condicionamento físico", "treinos_semana": 3,
+            }
 
     def test_recupera_um_exercicio_com_protocolo_integral(self):
         ficha = _ficha_de_dica_informal(self.dica)
@@ -59,7 +61,10 @@ class TestConversaoCardioIntervalado(unittest.TestCase):
     def test_reutiliza_sugestao_e_salva_um_item_com_observacao(
         self, conectar, buscar, resumo, gemini
     ):
-        buscar.return_value = {"id_aluno": 17, "nome": "Teste", "personalidade": "padrao"}
+        buscar.return_value = {
+            "id_aluno": 17, "nome": "Teste", "personalidade": "padrao",
+            "nivel": "Iniciante", "objetivo": "Condicionamento físico", "treinos_semana": 3,
+        }
         conexao = conectar.return_value
         cursor = conexao.cursor.return_value
         cursor.fetchone.return_value = (0,)

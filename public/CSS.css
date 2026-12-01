@@ -668,65 +668,36 @@ main {
   }
 }
 
-.fit-transition-overlay {
+/* Validação de sessão não cobre nem esconde a página inteira. */
+.fit-auth-check {
   position: fixed;
-  inset: 0;
-  background: radial-gradient(circle at center, #181A20 0%, #0E0F12 100%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  z-index: 99999;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.fit-transition-overlay.ativo {
-  opacity: 1;
-  pointer-events: all;
-}
-
-.fit-transition-logo {
+  z-index: 99998;
+  top: 14px;
+  right: 14px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 1.65rem;
-  font-weight: 800;
-  transform: scale(0.92);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  gap: 9px;
+  padding: 9px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(22, 24, 30, 0.94);
+  color: #e7e7ea;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.22);
+  font-size: 0.82rem;
 }
 
-.fit-transition-overlay.ativo .fit-transition-logo {
-  transform: scale(1);
+.fit-auth-check-spinner {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-top-color: #ff7e29;
+  border-radius: 50%;
+  animation: fitAuthSpin 0.8s linear infinite;
 }
 
-.fit-transition-bar {
-  width: 180px;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 99px;
-  overflow: hidden;
-}
+@keyframes fitAuthSpin { to { transform: rotate(360deg); } }
 
-.fit-transition-bar-fill {
-  width: 0%;
-  height: 100%;
-  background: linear-gradient(90deg, #FF7E29 0%, #F2580C 100%);
-  border-radius: 99px;
-  transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.fit-transition-overlay.ativo .fit-transition-bar-fill {
-  width: 100%;
-}
-
-.fit-transition-text {
-  font-size: 0.88rem;
-  color: var(--text-secondary, #9CA3AF);
-  letter-spacing: 0.2px;
-}
 .fit-info-icon {
   display: inline-flex;
   align-items: center;

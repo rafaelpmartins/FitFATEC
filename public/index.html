@@ -4,9 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="refresh" content="0;url=/inicio">
+  <link rel="stylesheet" href="/bootstrap-loading.css">
   <title>FitFATEC</title>
 </head>
-<body data-auth-target="/inicio">
-  <p><a href="/inicio">Abrindo o FitFATEC…</a></p>
+<body class="fit-bootstrap-page">
+  <div class="fit-bootstrap-status" role="status"><span class="fit-bootstrap-spinner" aria-hidden="true"></span>Abrindo o FitFATEC…</div>
+  <main class="fit-bootstrap-card">
+    <h1>FitFATEC</h1>
+    <p>Estamos abrindo o painel da academia.</p>
+    <a href="/inicio">Continuar para o painel</a>
+    <span aria-hidden="true"> · </span>
+    <a href="/pages/conta.html">Entrar</a>
+  </main>
 </body>
 </html>
