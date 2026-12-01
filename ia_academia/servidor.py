@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 import planejamento
 import configuracao  # carrega .env ANTES de importar assistente e ler DB_CONFIG
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from functools import wraps
 from time import perf_counter
 from flask import Flask, request, jsonify, send_from_directory, send_file, session, redirect, abort
@@ -27,6 +28,14 @@ from mysql.connector import Error
 from limites_demo import reservar_limites, limite_env
 
 PUBLIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public")
+FUSO_HORARIO_APP = ZoneInfo("America/Sao_Paulo")
+
+
+def data_atual_app():
+    """Data civil do app no fuso dos alunos, independente do UTC da hospedagem."""
+    return datetime.now(FUSO_HORARIO_APP).date()
+
+
 UPLOAD_FOLDER = os.path.join(PUBLIC_DIR, "uploads", "avatars")
 ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif'}
 
@@ -190,7 +199,7 @@ def salvar_aluno_no_banco(nome, email, senha_hash):
             (nome, email, senha_hash),
         )
         id_aluno = cursor.lastrowid
-        matricula = f"{date.today().year}{id_aluno:04d}"
+        matricula = f"{data_atual_app().year}{id_aluno:04d}"
         cursor.execute("UPDATE aluno SET matricula = %s WHERE id_aluno = %s", (matricula, id_aluno))
         conn.commit()
         return id_aluno
@@ -1118,7 +1127,7 @@ def redefinir_senha():
 
 def recorrencias_proximas(conn, aluno_id, dias=30):
     # Ocorrencias planejadas para dashboard e perfil, sem criar linhas infinitas.
-    inicio=date.today(); fim=inicio+timedelta(days=dias)
+    inicio=data_atual_app(); fim=inicio+timedelta(days=dias)
     c=conn.cursor(dictionary=True)
     try:
         c.execute('''SELECT r.*,t.titulo AS treino_titulo FROM treino_recorrencia r
@@ -1157,16 +1166,17 @@ def api_dashboard():
         cursor = conn.cursor(dictionary=True)
 
         # O treino do dia vem do calendário real, não de um dia fixo na ficha.
+        hoje = data_atual_app()
         cursor.execute("""SELECT t.* FROM agendamento a
             JOIN treinos t ON t.id = a.treino_id
-            WHERE a.id_aluno = %s AND a.data_treino = CURDATE()
+            WHERE a.id_aluno = %s AND a.data_treino = %s
               AND a.status = 'planejado' AND t.ativo = 1
             ORDER BY a.horario IS NULL, a.horario, a.id_agendamento LIMIT 1""",
-            (aluno["id_aluno"],))
+            (aluno["id_aluno"], hoje))
         treino_hoje = cursor.fetchone()
         agenda_recorrente=recorrencias_proximas(conn,aluno['id_aluno'])
         if not treino_hoje:
-            rec_hoje=next((a for a in agenda_recorrente if a['data_treino']==date.today()),None)
+            rec_hoje=next((a for a in agenda_recorrente if a['data_treino']==hoje),None)
             if rec_hoje:
                 cursor.execute('SELECT * FROM treinos WHERE id=%s AND aluno_id=%s',
                                (rec_hoje['treino_id'],aluno['id_aluno']))
@@ -1179,8 +1189,8 @@ def api_dashboard():
                    t.plano_id, COALESCE(p.cor_hex, t.cor_hex) AS cor_hex FROM agendamento a
             JOIN treinos t ON t.id = a.treino_id
             LEFT JOIN plano_treino p ON p.id = t.plano_id
-            WHERE a.id_aluno = %s AND a.data_treino >= CURDATE() AND a.status = 'planejado'
-            ORDER BY a.data_treino, a.horario IS NULL, a.horario LIMIT 3""", (aluno["id_aluno"],))
+            WHERE a.id_aluno = %s AND a.data_treino >= %s AND a.status = 'planejado'
+            ORDER BY a.data_treino, a.horario IS NULL, a.horario LIMIT 3""", (aluno["id_aluno"], hoje))
         proximos = cursor.fetchall() + agenda_recorrente
         proximos.sort(key=lambda a:(a['data_treino'],str(a.get('horario') or '')))
         proximos=proximos[:3]
@@ -1211,15 +1221,16 @@ def api_perfil():
         cursor = conn.cursor(dictionary=True)
         cursor.execute("SELECT COUNT(*) AS qtd FROM treino_execucoes WHERE aluno_id = %s", (aluno["id_aluno"],))
         concluido = cursor.fetchone()["qtd"]
+        hoje = data_atual_app()
         cursor.execute("""SELECT COUNT(*) AS qtd FROM agendamento WHERE id_aluno = %s
-            AND status = 'planejado' AND data_treino >= CURDATE()""", (aluno["id_aluno"],))
+            AND status = 'planejado' AND data_treino >= %s""", (aluno["id_aluno"], hoje))
         programados = cursor.fetchone()["qtd"]
         ocorrencias=recorrencias_proximas(conn,aluno['id_aluno'])
         programados+=len(ocorrencias)
         cursor.execute("""SELECT a.data_treino, a.horario, t.titulo AS treino_titulo
             FROM agendamento a JOIN treinos t ON t.id = a.treino_id
-            WHERE a.id_aluno = %s AND a.status = 'planejado' AND a.data_treino >= CURDATE()
-            ORDER BY a.data_treino, a.horario IS NULL, a.horario LIMIT 1""", (aluno["id_aluno"],))
+            WHERE a.id_aluno = %s AND a.status = 'planejado' AND a.data_treino >= %s
+            ORDER BY a.data_treino, a.horario IS NULL, a.horario LIMIT 1""", (aluno["id_aluno"], hoje))
         proximo = cursor.fetchone()
         if ocorrencias and (proximo is None or ocorrencias[0]['data_treino']<proximo['data_treino']):
             proximo=ocorrencias[0]
@@ -1728,7 +1739,7 @@ def _impacto_exclusao(cur, aluno_id, ids):
     if not ids: return {'agendamentos_futuros': 0, 'repeticoes': 0}
     placeholders = ','.join(['%s'] * len(ids))
     cur.execute(f"SELECT COUNT(*) FROM agendamento WHERE id_aluno=%s AND treino_id IN ({placeholders}) AND data_treino >= %s",
-                (aluno_id, *ids, date.today()))
+                (aluno_id, *ids, data_atual_app()))
     agendamentos = cur.fetchone()[0]
     cur.execute(f"SELECT COUNT(*) FROM treino_recorrencia WHERE aluno_id=%s AND treino_id IN ({placeholders})",
                 (aluno_id, *ids))
@@ -1744,7 +1755,7 @@ def _arquivar_treinos(cur, aluno_id, ids, cancelar):
     placeholders = ','.join(['%s'] * len(ids))
     if cancelar:
         cur.execute(f"DELETE FROM agendamento WHERE id_aluno=%s AND treino_id IN ({placeholders}) AND data_treino >= %s",
-                    (aluno_id, *ids, date.today()))
+                    (aluno_id, *ids, data_atual_app()))
         cur.execute(f"DELETE FROM treino_recorrencia WHERE aluno_id=%s AND treino_id IN ({placeholders})",
                     (aluno_id, *ids))
     # Arquivar mantém a definição e treino_execucoes: exclusão definitiva seria ON DELETE CASCADE.
@@ -1837,11 +1848,12 @@ def api_listar_agendamentos():
             LEFT JOIN plano_treino p ON p.id = t.plano_id
             WHERE a.id_aluno = %s ORDER BY a.data_treino ASC, a.horario ASC, a.id_agendamento""", (id_aluno,))
         registros = [_serializar_agendamento(a) for a in cursor.fetchall()]
-        hoje = date.today().isoformat()
+        hoje = data_atual_app().isoformat()
         proximos = [a for a in registros if a["data_treino"] >= hoje and a["status"] == "planejado"]
         # Expandir apenas a janela exibida: a recorrência em si não tem data final.
-        inicio = _parse_data(request.args.get('inicio')) or (date.today()-timedelta(days=30))
-        fim = _parse_data(request.args.get('fim')) or (date.today()+timedelta(days=120))
+        hoje_local = data_atual_app()
+        inicio = _parse_data(request.args.get('inicio')) or (hoje_local-timedelta(days=30))
+        fim = _parse_data(request.args.get('fim')) or (hoje_local+timedelta(days=120))
         if fim < inicio or (fim-inicio).days > 185:
             return jsonify({'erro':'Intervalo inválido (máximo 186 dias).'}),400
         cursor.execute("""SELECT r.*, t.titulo AS treino_titulo, t.dia_semana AS treino_dia,
@@ -1869,7 +1881,7 @@ def api_listar_agendamentos():
                     registros.append(_serializar_agendamento(virtual))
                 data += timedelta(days=7)
         registros.sort(key=lambda a: (a['data_treino'],str(a.get('horario') or '')))
-        hoje = date.today().isoformat()
+        hoje = data_atual_app().isoformat()
         proximos = [a for a in registros if a['data_treino'] >= hoje and a['status']=='planejado']
         return jsonify({'ok': True, 'agendamentos':registros, 'proximos_agendamentos':proximos})
     finally:
@@ -1887,7 +1899,7 @@ def api_agendar_treino():
         treino_id = int(corpo.get("treino_id"))
     except (ValueError, TypeError):
         return jsonify({"ok": False, "erro": "Selecione um treino salvo."}), 400
-    if not data_treino or data_treino < date.today():
+    if not data_treino or data_treino < data_atual_app():
         return jsonify({"ok": False, "erro": "Escolha uma data válida a partir de hoje."}), 400
     horario = str(corpo.get("horario") or "").strip() or None
     if horario and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", horario):
@@ -1923,7 +1935,7 @@ def api_criar_recorrencia():
     """
     body = request.get_json(silent=True) or {}
     inicio = _parse_data(body.get('data_inicio'))
-    if not inicio or inicio < date.today():
+    if not inicio or inicio < data_atual_app():
         return jsonify({'erro': 'Selecione uma data de início válida.'}), 400
     try:
         treino_id = int(body.get('treino_id'))
@@ -1965,7 +1977,7 @@ def api_criar_recorrencia():
 def api_programar_plano():
     body=request.get_json(silent=True) or {}
     inicio=_parse_data(body.get('data_inicio'))
-    if not inicio or inicio<date.today():return jsonify({'erro':'Informe a data inicial.'}),400
+    if not inicio or inicio<data_atual_app():return jsonify({'erro':'Informe a data inicial.'}),400
     try:plano_id=int(body.get('plano_id'))
     except (ValueError,TypeError):return jsonify({'erro':'Selecione um plano.'}),400
     horario=str(body.get('horario') or '').strip() or None
@@ -2023,7 +2035,7 @@ def api_excecao_recorrencia(rec_id,data_iso):
         rec=_recorrencia_do_aluno(cur,rec_id,aluno_id)
         if not rec or dia<rec['data_inicio'] or dia.weekday()!=rec['dia_semana']:
             return jsonify({'erro':'Ocorrência não encontrada.'}),404
-        if request.method=='PATCH' and dia>date.today():
+        if request.method=='PATCH' and dia>data_atual_app():
             return jsonify({'erro':'Não é possível concluir treino futuro.'}),400
         status='cancelado' if request.method=='DELETE' else 'concluido'
         cur.execute('SELECT status FROM treino_recorrencia_excecao WHERE recorrencia_id=%s AND data_treino=%s',
@@ -2079,7 +2091,7 @@ def api_concluir_agendamento(agendamento_id):
             return jsonify({"ok": False, "erro": "Agendamento não encontrado."}), 404
         if registro["status"] != "planejado":
             return jsonify({"ok": False, "erro": "Treino já foi concluído."}), 409
-        if registro["data_treino"] > date.today():
+        if registro["data_treino"] > data_atual_app():
             return jsonify({"ok": False, "erro": "Não é possível concluir um treino futuro."}), 400
         try:
             cursor.execute("UPDATE agendamento SET status = 'concluido' WHERE id_agendamento = %s", (agendamento_id,))

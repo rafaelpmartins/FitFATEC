@@ -622,7 +622,8 @@
           const campoData = document.createElement("input");
           campoData.type = "date";
           campoData.className = "kiara-data";
-          campoData.max = new Date().toISOString().slice(0, 10);
+          const hoje = new Date();
+          campoData.max = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
           const confirmarData = document.createElement("button");
           confirmarData.type = "button";
           confirmarData.className = "kiara-escolha";
@@ -665,6 +666,15 @@
           const ultima = window.FitApp.historicoChat.at(-1);
           if (!ultima || ultima.content !== boasVindas.mensagem) {
             adicionarMensagem(boasVindas.mensagem, "bot", false, boasVindas.opcoes, boasVindas.etapa);
+          } else if (boasVindas.opcoes?.length) {
+            // O histórico persiste o texto da pergunta, não seus botões. Ao
+            // retomar a etapa atual, recria a mensagem com as opções válidas.
+            const mensagensBot = boxMensagens.querySelectorAll(".msg.bot");
+            const ultimaMensagemBot = mensagensBot[mensagensBot.length - 1];
+            if (ultimaMensagemBot && !ultimaMensagemBot.querySelector(".kiara-opcoes")) {
+              ultimaMensagemBot.remove();
+              adicionarMensagem(boasVindas.mensagem, "bot", false, boasVindas.opcoes, boasVindas.etapa);
+            }
           }
           atualizarIndicadorIA("configuracao");
         }
