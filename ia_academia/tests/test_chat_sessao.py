@@ -1,5 +1,6 @@
 """Garante que o chat exige login e não aceita matrícula enviada pelo navegador."""
 import unittest
+from datetime import date
 from unittest.mock import patch
 from servidor import app
 
@@ -20,7 +21,8 @@ class TestChatSessao(unittest.TestCase):
     @patch("servidor.responder_com_plano", return_value=("Treino de bíceps", "gemini", {"exercicios": []}))
     def test_chat_com_login_e_modo(self, ia, db, buscar):
         buscar.return_value = {"id_aluno": 17, "nome": "Ana", "objetivo": "condicionamento",
-                               "nivel": "iniciante", "treinos_semana": 3}
+                               "nivel": "iniciante", "treinos_semana": 3,
+                               "personalidade": "padrao", "data_nascimento": date(2001, 1, 1)}
         with self.client.session_transaction() as sess:
             sess["usuario"] = {"id_aluno": 17, "nome": "Ana", "matricula": "20260017"}
         r = self.client.post("/api/chat", json={"aluno": dict(ALUNO, matricula="99999999"), "historico": HIST})

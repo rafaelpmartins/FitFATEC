@@ -10,7 +10,8 @@ import unicodedata
 from treinos.regras import normalizar_nivel, normalizar_objetivo, prescricao
 import personalidades
 
-ETAPAS = ('experiencia', 'objetivo', 'frequencia', 'duracao', 'personalidade')
+ETAPAS = ('experiencia', 'objetivo', 'frequencia', 'duracao', 'nascimento', 'personalidade')
+VERSAO_ESTADO = 2
 ESCOLHAS = {
     'experiencia': [
         ('Estou começando', 'Iniciante'),
@@ -40,7 +41,7 @@ PERGUNTAS = {
     'frequencia': 'Quantos dias por semana você pretende treinar?',
     'duracao': 'Quanto tempo você costuma ter para cada treino? Isso ajuda a montar fichas que caibam na sua rotina.',
     'personalidade': 'Escolha o jeito que prefere que eu converse com você. Isso muda meu tom, não a segurança ou os exercícios.',
-    'nascimento': 'Qual é sua data de nascimento? Informe DD/MM/AAAA ou escolha “Não informar agora”. A data ajuda a personalizar recomendações e verificar opções restritas por idade.',
+    'nascimento': 'Qual é sua data de nascimento? Essa informação é obrigatória para concluir seu perfil. Use o campo de data acima.',
 }
 
 
@@ -50,77 +51,65 @@ def _norm(s):
 
 
 def precisa_configurar(aluno):
-    return not aluno.get('nivel') or not aluno.get('objetivo') or not aluno.get('treinos_semana')
+    campos_obrigatorios = ('nivel', 'objetivo', 'treinos_semana', 'data_nascimento', 'personalidade')
+    return any(not aluno.get(campo) for campo in campos_obrigatorios)
 
 
-def criar_estado(aluno, perguntar_nascimento=False):
-    dados = {k: aluno.get(k) for k in ('nivel', 'objetivo', 'treinos_semana', 'minutos_por_sessao', 'personalidade', 'data_nascimento')}
-    if isinstance(dados.get('data_nascimento'), (date, datetime)):
-        dados['data_nascimento'] = dados['data_nascimento'].isoformat()[:10]
-    # Campos já preenchidos no perfil não são perguntas obrigatórias novamente,
-    # mas a personalidade pode sempre ser revisada no primeiro acesso.
-    pendentes = [e for e in ETAPAS[:3] if not dados.get(CAMPOS[e])]
-    pendentes += ['duracao']
-    if perguntar_nascimento and not dados.get('data_nascimento'):
-        pendentes += ['nascimento']
-    pendentes += ['personalidade']
-    return {'etapa': pendentes[0] if pendentes else 'confirmacao',
-            'pendentes': pendentes, 'dados': dados, 'editando': False,
-            'nascimento_respondido': bool(dados.get('data_nascimento'))}
+def criar_estado(_aluno=None):
+    """Sempre inicia a sequência completa; nenhum valor do perfil pula uma pergunta."""
+    dados = {campo: None for campo in (
+        'nivel', 'objetivo', 'treinos_semana', 'minutos_por_sessao',
+        'data_nascimento', 'personalidade',
+    )}
+    return {
+        'versao': VERSAO_ESTADO,
+        'etapa': ETAPAS[0],
+        'pendentes': list(ETAPAS),
+        'respondidas': [],
+        'dados': dados,
+        'editando': False,
+    }
 
 
 def atualizar_estado(estado, aluno):
-    """Migra estados de onboarding da sessão sem apagar respostas já dadas."""
-    if not isinstance(estado, dict) or not isinstance(estado.get('dados'), dict):
-        return criar_estado(aluno, perguntar_nascimento=True)
-    dados = estado['dados']
-    dados.setdefault('data_nascimento', aluno.get('data_nascimento'))
-    nascimento = dados.get('data_nascimento')
-    if isinstance(nascimento, (date, datetime)):
-        dados['data_nascimento'] = nascimento.isoformat()[:10]
-    pendentes = estado.get('pendentes')
-    if not isinstance(pendentes, list):
-        pendentes = []
-    estado['pendentes'] = [etapa for etapa in pendentes
-                           if etapa in (*ETAPAS, 'nascimento')]
-    pendentes = estado['pendentes']
-    estado.setdefault('editando', False)
-    if not dados.get('data_nascimento') and not estado.get('nascimento_respondido'):
-        if 'nascimento' not in pendentes:
-            try:
-                pendentes.insert(pendentes.index('personalidade'), 'nascimento')
-            except ValueError:
-                pendentes.append('nascimento')
-        if estado.get('etapa') in ('personalidade', 'confirmacao'):
-            estado['etapa'] = 'nascimento'
-    elif dados.get('data_nascimento'):
-        estado['nascimento_respondido'] = True
-    if estado.get('etapa') not in (*ETAPAS, 'nascimento', 'confirmacao'):
-        return criar_estado(aluno, perguntar_nascimento=True)
+    """Descarta estados da versão anterior, que permitiam confirmar sem todos os dados."""
+    if (not isinstance(estado, dict)
+            or estado.get('versao') != VERSAO_ESTADO
+            or not isinstance(estado.get('dados'), dict)
+            or estado.get('etapa') not in (*ETAPAS, 'confirmacao')
+            or not isinstance(estado.get('respondidas'), list)
+            or not isinstance(estado.get('pendentes'), list)):
+        return criar_estado(aluno)
     return estado
+
+
+def pronto_para_salvar(estado):
+    """Valida servidor-side que todas as perguntas e campos obrigatórios foram concluídos."""
+    if not isinstance(estado, dict) or estado.get('etapa') != 'confirmacao':
+        return False
+    if set(estado.get('respondidas') or ()) != set(ETAPAS):
+        return False
+    dados = estado.get('dados') or {}
+    return all(dados.get(campo) not in (None, '') for campo in (
+        'nivel', 'objetivo', 'treinos_semana', 'data_nascimento', 'personalidade',
+    ))
 
 
 def pergunta(estado):
     return resumo(estado['dados']) if estado['etapa'] == 'confirmacao' else PERGUNTAS[estado['etapa']]
 
 
-def opcoes(estado, idade=None, permitir_pular=True):
+def opcoes(estado, idade=None):
     etapa = estado['etapa']
     if etapa == 'confirmacao':
         escolhas = (
             'Confirmar e salvar', 'Alterar experiência', 'Alterar objetivo',
-            'Alterar frequência', 'Alterar duração', 'Alterar personalidade')
-        if permitir_pular:
-            escolhas += ('Pular por agora',)
+            'Alterar frequência', 'Alterar duração', 'Alterar data de nascimento',
+            'Alterar personalidade')
         return [{'rotulo': r, 'valor': r} for r in escolhas]
     if etapa == 'nascimento':
-        if estado.get('motivo_nascimento') == 'personalidade_ofensiva':
-            return [{'rotulo': 'Escolher outra personalidade', 'valor': 'Escolher outra personalidade'}]
-        return [{'rotulo': 'Não informar agora', 'valor': 'Não informar agora'}]
-    respostas = [{'rotulo': nome, 'valor': nome} for nome, _ in ESCOLHAS.get(etapa, [])]
-    if permitir_pular:
-        respostas.append({'rotulo': 'Pular por agora', 'valor': 'Pular por agora'})
-    return respostas
+        return []
+    return [{'rotulo': nome, 'valor': nome} for nome, _ in ESCOLHAS.get(etapa, [])]
 
 
 def _experiencia(texto):
@@ -195,58 +184,53 @@ def resumo(dados):
 def _proxima(estado):
     pendentes = estado['pendentes']
     etapa = estado['etapa']
+    if etapa not in estado['respondidas']:
+        estado['respondidas'].append(etapa)
     if etapa in pendentes:
         pendentes.remove(etapa)
+    if estado.get('editando'):
+        estado['etapa'] = 'confirmacao'
+        estado['editando'] = False
+        return pergunta(estado)
     estado['etapa'] = pendentes[0] if pendentes else 'confirmacao'
-    estado['editando'] = False
     return pergunta(estado)
 
 
-def responder(estado, mensagem, idade=None, permitir_pular=True):
+def responder(estado, mensagem):
     """Retorna resposta, ação e estado; só a ação confirmar autoriza persistência."""
     texto = _norm(mensagem)
-    if permitir_pular and texto in ('pular', 'pular por agora', 'depois', 'prefiro depois'):
-        return 'Tudo bem, você pode configurar seu perfil depois.', 'pular', estado
     etapa = estado['etapa']
     dados = estado['dados']
     if etapa == 'confirmacao':
         if texto in ('confirmar', 'confirmar e salvar', 'sim', 'pode salvar', 'salvar', 'confirmo'):
+            if not pronto_para_salvar(estado):
+                etapa_faltante = next((item for item in ETAPAS if item not in estado.get('respondidas', [])), None)
+                if etapa_faltante:
+                    estado['etapa'] = etapa_faltante
+                    return pergunta(estado), 'continuar', estado
+                return 'Revise o perfil e responda todas as perguntas obrigatórias antes de salvar.', 'continuar', estado
             return 'Configuração confirmada.', 'confirmar', estado
         for campo, destino in (('experiencia','experiencia'), ('objetivo','objetivo'),
-                               ('frequencia','frequencia'), ('duracao','duracao'), ('personalidade','personalidade')):
+                               ('frequencia','frequencia'), ('duracao','duracao'),
+                               ('data de nascimento','nascimento'), ('personalidade','personalidade')):
             if texto == f'alterar {campo}':
                 estado['etapa'] = destino
                 estado['editando'] = True
                 return pergunta(estado), 'continuar', estado
         return 'Você pode confirmar ou clicar em uma opção para alterar.', 'continuar', estado
     if etapa == 'nascimento':
-        if texto in ('escolher outra personalidade', 'voltar'):
-            estado.pop('motivo_nascimento', None)
-            estado['etapa'] = 'personalidade'
-            return pergunta(estado), 'continuar', estado
-        if texto in ('não informar agora', 'nao informar agora', 'prefiro não informar', 'prefiro nao informar'):
-            dados['data_nascimento'] = None
-            estado['nascimento_respondido'] = True
-            if estado.pop('motivo_nascimento', None) == 'personalidade_ofensiva':
-                estado['etapa'] = 'personalidade'
-                return 'Para usar Sem filtro (+18), preciso confirmar sua idade. Escolha outra personalidade.', 'continuar', estado
-            return _proxima(estado), 'continuar', estado
         nascimento = _nascimento(mensagem)
         if not nascimento:
-            return 'Não consegui validar a data. Use DD/MM/AAAA ou escolha “Não informar agora”.', 'continuar', estado
+            return 'A data de nascimento é obrigatória. Informe DD/MM/AAAA ou use o campo de data.', 'continuar', estado
         idade_informada = personalidades.calcular_idade(nascimento)
         if idade_informada is None or idade_informada < 0 or idade_informada > 120:
             return 'Essa data não parece válida. Confira e tente novamente.', 'continuar', estado
         dados['data_nascimento'] = nascimento.isoformat()
-        estado['nascimento_respondido'] = True
-        if estado.pop('motivo_nascimento', None) == 'personalidade_ofensiva':
-            if idade_informada < 18:
-                dados['personalidade'] = 'padrao'
-                estado['etapa'] = 'personalidade'
-                return 'Esse modo é exclusivo para maiores de 18 anos. Escolha outra personalidade.', 'continuar', estado
-            dados['personalidade'] = 'ofensiva'
-            if 'personalidade' in estado['pendentes']:
-                estado['pendentes'].remove('personalidade')
+        if (dados.get('personalidade') == 'ofensiva' and idade_informada < 18):
+            dados['personalidade'] = None
+            estado['etapa'] = 'personalidade'
+            estado['editando'] = False
+            return 'Sem filtro é exclusivo para maiores de 18 anos. Escolha outra personalidade.', 'continuar', estado
         return _proxima(estado), 'continuar', estado
 
     valor = None
@@ -271,17 +255,8 @@ def responder(estado, mensagem, idade=None, permitir_pular=True):
             return 'Oi! Tudo bem por aqui 😊 ' + pergunta(estado), 'continuar', estado
         return 'Você pode selecionar uma das opções abaixo ou responder com suas palavras. ' + pergunta(estado), 'continuar', estado
     if etapa == 'personalidade' and valor == 'ofensiva':
-        if idade is None and not dados.get('data_nascimento'):
-            estado['motivo_nascimento'] = 'personalidade_ofensiva'
-            estado['etapa'] = 'nascimento'
-            return pergunta(estado), 'continuar', estado
-        idade_valida = personalidades.calcular_idade(dados.get('data_nascimento')) if dados.get('data_nascimento') else idade
+        idade_valida = personalidades.calcular_idade(dados.get('data_nascimento'))
         if idade_valida is None or idade_valida < 18:
             return 'Sem filtro é apenas para maiores de 18 anos. Escolha outra personalidade.', 'continuar', estado
     dados[CAMPOS[etapa]] = valor
-    # Uma edição solicitada na tela final retorna ao resumo sem reabrir etapas concluídas.
-    if estado.get('editando'):
-        estado['etapa'] = 'confirmacao'
-        estado['editando'] = False
-        return resumo(dados), 'continuar', estado
     return _proxima(estado), 'continuar', estado

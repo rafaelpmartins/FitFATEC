@@ -1,5 +1,6 @@
 """Regressão: sugestão informal de cardio deve virar ficha salvável, sem troca de treino."""
 import unittest
+from datetime import date
 from unittest.mock import patch
 
 from servidor import (
@@ -46,6 +47,7 @@ class TestSalvarContextoDoChat(unittest.TestCase):
         buscar.return_value = {
             "id_aluno": 17, "nome": "Teste", "personalidade": "padrao",
             "nivel": "Iniciante", "objetivo": "Condicionamento físico", "treinos_semana": 3,
+            "data_nascimento": date(1995, 5, 12),
         }
         with self.client.session_transaction() as sess:
             sess["usuario"] = {"id_aluno": 17, "nome": "Teste"}

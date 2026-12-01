@@ -1,5 +1,6 @@
 """Regressões: preservar intervalos dentro de uma única ficha, sem inventar exercícios."""
 import unittest
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 from servidor import app, _ficha_de_dica_informal, _parece_ficha_chat
@@ -23,6 +24,7 @@ class TestConversaoCardioIntervalado(unittest.TestCase):
             sess["usuario"] = {
                 "id_aluno": 17, "nome": "Teste", "nivel": "Iniciante",
                 "objetivo": "Condicionamento físico", "treinos_semana": 3,
+                "personalidade": "padrao", "data_nascimento": date(1995, 5, 12),
             }
 
     def test_recupera_um_exercicio_com_protocolo_integral(self):
@@ -64,6 +66,7 @@ class TestConversaoCardioIntervalado(unittest.TestCase):
         buscar.return_value = {
             "id_aluno": 17, "nome": "Teste", "personalidade": "padrao",
             "nivel": "Iniciante", "objetivo": "Condicionamento físico", "treinos_semana": 3,
+            "data_nascimento": date(1995, 5, 12),
         }
         conexao = conectar.return_value
         cursor = conexao.cursor.return_value

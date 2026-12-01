@@ -98,7 +98,8 @@ class TestSession(unittest.TestCase):
 
     def test_pagina_privada_antiga_redireciona_para_rota_autenticada(self):
         aluno = {"id_aluno": 5, "nivel": "Iniciante", "objetivo": "Emagrecimento",
-                 "treinos_semana": 3}
+                 "treinos_semana": 3, "data_nascimento": "1995-05-12",
+                 "personalidade": "padrao"}
         with self.client.session_transaction() as sess:
             sess["usuario"] = {"id_aluno": 5}
         with patch("servidor.buscar_aluno_por_id", return_value=aluno):

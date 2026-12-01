@@ -73,6 +73,8 @@ class TestOnboardingRota(unittest.TestCase):
         self.assertEqual(resultado["usuario"]["data_nascimento"], "1995-05-12")
         comandos = [chamada.args[0] for chamada in cursor.execute.call_args_list]
         atualizacao = next(q for q in comandos if "UPDATE aluno SET objetivo" in q)
+        self.assertIn("data_nascimento = %s", atualizacao)
+        self.assertNotIn("COALESCE", atualizacao)
         parametros = next(chamada.args[1] for chamada in cursor.execute.call_args_list
                           if chamada.args[0] == atualizacao)
         self.assertEqual(parametros, (

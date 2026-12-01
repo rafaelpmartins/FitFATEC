@@ -684,12 +684,12 @@ def api_kiara_inicio():
         session.pop("avaliacao_inicial", None)
         return jsonify({"pendente": False})
     estado = avaliacao_inicial.atualizar_estado(
-        session.get("avaliacao_inicial") or avaliacao_inicial.criar_estado(aluno, perguntar_nascimento=True),
+        session.get("avaliacao_inicial") or avaliacao_inicial.criar_estado(aluno),
         aluno,
     )
     session["avaliacao_inicial"] = estado
     return jsonify({"pendente": True, "mensagem": avaliacao_inicial.pergunta(estado),
-                    "opcoes": avaliacao_inicial.opcoes(estado, permitir_pular=False), "etapa": estado["etapa"]})
+                    "opcoes": avaliacao_inicial.opcoes(estado), "etapa": estado["etapa"]})
 
 
 def _responder_avaliacao_inicial(usuario, mensagem):
@@ -703,23 +703,20 @@ def _responder_avaliacao_inicial(usuario, mensagem):
     if not estado:
         if not avaliacao_inicial.precisa_configurar(aluno):
             return None
-        estado = avaliacao_inicial.criar_estado(aluno, perguntar_nascimento=True)
+        estado = avaliacao_inicial.criar_estado(aluno)
     else:
         estado = avaliacao_inicial.atualizar_estado(estado, aluno)
-    idade = personalidades.calcular_idade(aluno.get("data_nascimento"))
-    resposta, acao, estado = avaliacao_inicial.responder(
-        estado, mensagem, idade=idade, permitir_pular=False
-    )
+    resposta, acao, estado = avaliacao_inicial.responder(estado, mensagem)
     session["avaliacao_inicial"] = estado
     atualizado = None
     if acao == 'confirmar':
+        if not avaliacao_inicial.pronto_para_salvar(estado):
+            return jsonify({'erro': 'Responda todas as perguntas obrigatórias antes de salvar.'}), 400
         dados = estado['dados']
         conn = get_db_connection()
         try:
             cursor = conn.cursor()
-            # O modo +18 só pode ser confirmado com idade válida, mesmo se a
-            # sessão da avaliação estiver desatualizada.
-            nascimento = dados.get('data_nascimento') or aluno.get('data_nascimento')
+            nascimento = dados['data_nascimento']
             idade_final = personalidades.calcular_idade(nascimento)
             permitido, motivo = personalidades.verificar_acesso(dados.get('personalidade') or 'padrao', idade_final)
             if not permitido:
@@ -727,9 +724,9 @@ def _responder_avaliacao_inicial(usuario, mensagem):
             cursor.execute(
                 """UPDATE aluno SET objetivo = %s, nivel = %s, treinos_semana = %s,
                       minutos_por_sessao = %s, personalidade = %s,
-                      data_nascimento = COALESCE(%s, data_nascimento) WHERE id_aluno = %s""",
+                      data_nascimento = %s WHERE id_aluno = %s""",
                 (dados['objetivo'], dados['nivel'], dados['treinos_semana'],
-                 dados.get('minutos_por_sessao'), dados.get('personalidade') or 'padrao',
+                 dados.get('minutos_por_sessao'), dados['personalidade'],
                  nascimento, id_aluno)
             )
             conn.commit()
@@ -742,8 +739,6 @@ def _responder_avaliacao_inicial(usuario, mensagem):
         session.pop('avaliacao_pulada', None)
         resposta = ('Pronto! Seu perfil foi atualizado. Posso usar essas informações '
                     'para sugerir treinos adequados ao seu objetivo. O que gostaria de treinar?')
-    elif acao == 'pular':
-        session.pop('avaliacao_inicial', None)
     # Histórico da avaliação também fica registrado para reaparecer após recarregar.
     conn = get_db_connection()
     try:
@@ -760,7 +755,7 @@ def _responder_avaliacao_inicial(usuario, mensagem):
         conn.close()
     payload = {'resposta': resposta, 'modo': 'configuracao' if acao == 'continuar' else 'aguardando',
                'eh_treino': False, 'avaliacao_pendente': acao == 'continuar',
-               'opcoes': avaliacao_inicial.opcoes(estado, permitir_pular=False) if acao == 'continuar' else [],
+               'opcoes': avaliacao_inicial.opcoes(estado) if acao == 'continuar' else [],
                'etapa': estado['etapa'] if acao == 'continuar' else None}
     if atualizado is not None:
         payload['usuario'] = atualizado

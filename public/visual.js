@@ -613,11 +613,12 @@
 
       // Durante o primeiro acesso, a resposta da Kiara oferece opções clicáveis.
       // Botões enviam a mesma resposta validada pelo backend que o usuário digitaria.
-      if (remetente === "bot" && Array.isArray(opcoes) && opcoes.length) {
+      const etapaNascimento = etapa === "nascimento";
+      if (remetente === "bot" && ((Array.isArray(opcoes) && opcoes.length) || etapaNascimento)) {
         const grupo = document.createElement("div");
         grupo.className = "kiara-opcoes";
         grupo.setAttribute("aria-label", "Respostas sugeridas pela Kiara");
-        opcoes.forEach((opcao) => {
+        (Array.isArray(opcoes) ? opcoes : []).forEach((opcao) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "kiara-escolha";
@@ -629,7 +630,7 @@
           });
           grupo.appendChild(btn);
         });
-        if (etapa === "nascimento") {
+        if (etapaNascimento) {
           const rotulo = document.createElement("label");
           rotulo.textContent = "Data de nascimento";
           rotulo.className = "kiara-data-label";
@@ -641,7 +642,7 @@
           const confirmarData = document.createElement("button");
           confirmarData.type = "button";
           confirmarData.className = "kiara-escolha";
-          confirmarData.textContent = "Verificar idade";
+          confirmarData.textContent = "Continuar";
           confirmarData.addEventListener("click", () => {
             if (!campoData.value) return;
             grupo.querySelectorAll("button").forEach((b) => b.disabled = true);
