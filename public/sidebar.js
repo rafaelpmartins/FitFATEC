@@ -14,14 +14,14 @@
   };
   const svg=(path)=>`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
   const links=[
-    ['home','Início','/index.html'],
+    ['home','Início','/inicio'],
     ['treinos','Meus treinos','/pages/treinos.html'],
     ['agendamentos','Agendamentos','/pages/agendamentos.html'],
     ['perfil','Meu perfil','/pages/perfil.html'],
   ];
   aside.innerHTML=`
     <div class="fit-sidebar-top">
-      <a href="/index.html" class="sidebar-brand" title="FitFATEC — Início" aria-label="FitFATEC, voltar ao início"><span class="brand-fit">Fit</span><span class="brand-fatec">FATEC</span></a>
+      <a href="/inicio" class="sidebar-brand" title="FitFATEC — Início" aria-label="FitFATEC, voltar ao início"><span class="brand-fit">Fit</span><span class="brand-fatec">FATEC</span></a>
       <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Recolher menu" aria-expanded="true" aria-controls="sidebarNavigation" title="Recolher menu">${svg(icones.menu)}</button>
     </div>
     <nav id="sidebarNavigation" class="sidebar-navigation" aria-label="Páginas do FitFATEC">

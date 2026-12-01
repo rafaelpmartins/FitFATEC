@@ -28,6 +28,7 @@ from mysql.connector import Error
 from limites_demo import reservar_limites, limite_env
 
 PUBLIC_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "public")
+PRIVATE_PAGES_DIR = os.path.join(os.path.dirname(PUBLIC_DIR), "private_pages")
 FUSO_HORARIO_APP = ZoneInfo("America/Sao_Paulo")
 
 
@@ -87,6 +88,7 @@ def proteger_demo():
 def proteger_paginas_privadas():
     """Impede abrir diretamente as páginas do app sem uma sessão válida."""
     paginas_privadas = {
+        "/inicio",
         "/index.html",
         "/pages/treinos.html",
         "/pages/agendamentos.html",
@@ -95,6 +97,21 @@ def proteger_paginas_privadas():
     }
     if request.path in paginas_privadas and "usuario" not in session:
         return redirect("/pages/conta.html")
+    if request.path in {
+        "/pages/treinos.html",
+        "/pages/agendamentos.html",
+        "/pages/perfil.html",
+        "/pages/configuracoes.html",
+    }:
+        try:
+            aluno = buscar_aluno_por_id(session["usuario"]["id_aluno"])
+        except Error:
+            return jsonify({"erro": "Não foi possível validar seu perfil. Tente novamente."}), 503
+        if not aluno:
+            session.clear()
+            return redirect("/pages/conta.html")
+        if avaliacao_inicial.precisa_configurar(aluno):
+            return redirect("/inicio")
 
 
 @app.after_request
@@ -408,7 +425,54 @@ def health():
 def pagina_inicial():
     if "usuario" not in session:
         return redirect("/pages/conta.html")
-    return send_from_directory(PUBLIC_DIR, "index.html")
+    return _enviar_pagina_privada(PRIVATE_PAGES_DIR, "index.html")
+
+
+@app.get("/inicio")
+def pagina_privada_inicio():
+    if "usuario" not in session:
+        return redirect("/pages/conta.html")
+    return _enviar_pagina_privada(PRIVATE_PAGES_DIR, "index.html")
+
+
+@app.get("/index.html")
+def pagina_index():
+    return redirect("/inicio")
+
+
+@app.get("/pages/<pagina>.html")
+def pagina_html(pagina):
+    if pagina == "conta":
+        return send_from_directory(os.path.join(PUBLIC_DIR, "pages"), "conta.html")
+    if pagina not in {"agendamentos", "configuracoes", "perfil", "treinos"}:
+        abort(404)
+    if "usuario" not in session:
+        return redirect("/pages/conta.html")
+    return _enviar_pagina_privada(os.path.join(PRIVATE_PAGES_DIR, "pages"), f"{pagina}.html")
+
+
+@app.get("/app-page/<pagina>")
+def servir_pagina_privada(pagina):
+    if pagina not in {"agendamentos", "configuracoes", "perfil", "treinos"}:
+        abort(404)
+    if "usuario" not in session:
+        return redirect("/pages/conta.html")
+    try:
+        aluno = buscar_aluno_por_id(session["usuario"]["id_aluno"])
+    except Error:
+        return jsonify({"erro": "Não foi possível validar seu perfil. Tente novamente."}), 503
+    if not aluno:
+        session.clear()
+        return redirect("/pages/conta.html")
+    if avaliacao_inicial.precisa_configurar(aluno):
+        return redirect("/inicio")
+    return _enviar_pagina_privada(os.path.join(PRIVATE_PAGES_DIR, "pages"), f"{pagina}.html")
+
+
+def _enviar_pagina_privada(diretorio, arquivo):
+    resposta = send_from_directory(diretorio, arquivo)
+    resposta.headers["Cache-Control"] = "private, no-store"
+    return resposta
 
 
 @app.get("/conta")
@@ -612,13 +676,13 @@ def api_kiara_inicio():
     if not aluno:
         session.clear()
         return jsonify({"erro": "Sua sessão expirou. Faça login novamente."}), 401
-    if not avaliacao_inicial.precisa_configurar(aluno) or session.get("avaliacao_pulada"):
+    if not avaliacao_inicial.precisa_configurar(aluno):
         session.pop("avaliacao_inicial", None)
         return jsonify({"pendente": False})
     estado = session.get("avaliacao_inicial") or avaliacao_inicial.criar_estado(aluno)
     session["avaliacao_inicial"] = estado
     return jsonify({"pendente": True, "mensagem": avaliacao_inicial.pergunta(estado),
-                    "opcoes": avaliacao_inicial.opcoes(estado), "etapa": estado["etapa"]})
+                    "opcoes": avaliacao_inicial.opcoes(estado, permitir_pular=False), "etapa": estado["etapa"]})
 
 
 def _responder_avaliacao_inicial(usuario, mensagem):
@@ -630,11 +694,13 @@ def _responder_avaliacao_inicial(usuario, mensagem):
         return jsonify({"erro": "Sua sessão expirou. Faça login novamente."}), 401
     estado = session.get("avaliacao_inicial")
     if not estado:
-        if not avaliacao_inicial.precisa_configurar(aluno) or session.get("avaliacao_pulada"):
+        if not avaliacao_inicial.precisa_configurar(aluno):
             return None
         estado = avaliacao_inicial.criar_estado(aluno)
     idade = personalidades.calcular_idade(aluno.get("data_nascimento"))
-    resposta, acao, estado = avaliacao_inicial.responder(estado, mensagem, idade=idade)
+    resposta, acao, estado = avaliacao_inicial.responder(
+        estado, mensagem, idade=idade, permitir_pular=False
+    )
     session["avaliacao_inicial"] = estado
     atualizado = None
     if acao == 'confirmar':
@@ -664,11 +730,11 @@ def _responder_avaliacao_inicial(usuario, mensagem):
         atualizado = formatar_aluno_publico(buscar_aluno_por_id(id_aluno))
         session['usuario'] = atualizado
         session.pop('avaliacao_inicial', None)
+        session.pop('avaliacao_pulada', None)
         resposta = ('Pronto! Seu perfil foi atualizado. Posso usar essas informações '
                     'para sugerir treinos adequados ao seu objetivo. O que gostaria de treinar?')
     elif acao == 'pular':
         session.pop('avaliacao_inicial', None)
-        session['avaliacao_pulada'] = True
     # Histórico da avaliação também fica registrado para reaparecer após recarregar.
     conn = get_db_connection()
     try:
@@ -685,7 +751,7 @@ def _responder_avaliacao_inicial(usuario, mensagem):
         conn.close()
     payload = {'resposta': resposta, 'modo': 'configuracao' if acao == 'continuar' else 'aguardando',
                'eh_treino': False, 'avaliacao_pendente': acao == 'continuar',
-               'opcoes': avaliacao_inicial.opcoes(estado) if acao == 'continuar' else [],
+               'opcoes': avaliacao_inicial.opcoes(estado, permitir_pular=False) if acao == 'continuar' else [],
                'etapa': estado['etapa'] if acao == 'continuar' else None}
     if atualizado is not None:
         payload['usuario'] = atualizado
@@ -794,13 +860,12 @@ def api_chat():
 
 
     usuario = session["usuario"]
-    if not session.get('avaliacao_pulada'):
-        try:
-            retorno = _responder_avaliacao_inicial(usuario, historico[-1]['content'])
-        except Error:
-            return jsonify({'erro': 'Não foi possível salvar a avaliação. Tente novamente.'}), 500
-        if retorno is not None:
-            return retorno
+    try:
+        retorno = _responder_avaliacao_inicial(usuario, historico[-1]['content'])
+    except Error:
+        return jsonify({'erro': 'Não foi possível salvar a avaliação. Tente novamente.'}), 500
+    if retorno is not None:
+        return retorno
     aluno = limpar_aluno(corpo.get("aluno", {}))
     if aluno is None:
         return jsonify({'erro': 'Dados do aluno inválidos.'}), 400

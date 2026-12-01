@@ -78,7 +78,7 @@
         const secao=criar('div');secao.style.cssText='padding:10px 0;border-bottom:1px solid var(--borda);';
         secao.append(criar('strong',`${t.titulo} — ${t.dia_semana||'Dia não definido'}`));
         (t.exercicios||[]).forEach(ex=>secao.append(criar('div',`• ${ex.nome_exercicio}: ${ex.series}×${ex.repeticoes} (${ex.descanso_segundos}s)`,'')));
-        const link=criar('a','Editar esta ficha com a Kiara');link.href=`/index.html?editar_treino=${t.id}`;
+        const link=criar('a','Editar esta ficha com a Kiara');link.href=`/inicio?editar_treino=${t.id}`;
         link.style.cssText='display:inline-block;margin-top:6px;color:var(--accent-primary);';secao.append(link);atual.append(secao);
       });
       caixa().append(atual);
@@ -202,7 +202,7 @@
         const letra=trocarFicha[1].toUpperCase();
         const treino=controle.fichasAntigas.find(t=>new RegExp(`\\btreino\\s*${letra}\\b`,'i').test(t.titulo));
         if(treino){event.preventDefault();event.stopImmediatePropagation();
-          location.href=`/index.html?editar_treino=${treino.id}`;return;}
+          location.href=`/inicio?editar_treino=${treino.id}`;return;}
       }
       const manter=texto.match(/(?:mant(?:er|enha|ém|em)|preserv(?:ar|e))\s+(?:o\s+)?(?:treino\s+)?([A-G])\b/i);
       const manterSelecionado=/\b(?:manter|mantenha|mantem|preservar|preserve)\b.*\b(?:esse|este|essa|esta|atual)\b/.test(normalizar(texto));

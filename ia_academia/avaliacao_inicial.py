@@ -68,16 +68,21 @@ def pergunta(estado):
     return resumo(estado['dados']) if estado['etapa'] == 'confirmacao' else PERGUNTAS[estado['etapa']]
 
 
-def opcoes(estado, idade=None):
+def opcoes(estado, idade=None, permitir_pular=True):
     etapa = estado['etapa']
     if etapa == 'confirmacao':
-        return [{'rotulo': r, 'valor': r} for r in (
+        escolhas = (
             'Confirmar e salvar', 'Alterar experiência', 'Alterar objetivo',
-            'Alterar frequência', 'Alterar duração', 'Alterar personalidade', 'Pular por agora')]
+            'Alterar frequência', 'Alterar duração', 'Alterar personalidade')
+        if permitir_pular:
+            escolhas += ('Pular por agora',)
+        return [{'rotulo': r, 'valor': r} for r in escolhas]
     if etapa == 'nascimento':
         return [{'rotulo': 'Escolher outra personalidade', 'valor': 'Escolher outra personalidade'}]
-    return [{'rotulo': nome, 'valor': nome} for nome, _ in ESCOLHAS.get(etapa, [])] + [
-        {'rotulo': 'Pular por agora', 'valor': 'Pular por agora'}]
+    respostas = [{'rotulo': nome, 'valor': nome} for nome, _ in ESCOLHAS.get(etapa, [])]
+    if permitir_pular:
+        respostas.append({'rotulo': 'Pular por agora', 'valor': 'Pular por agora'})
+    return respostas
 
 
 def _experiencia(texto):
@@ -157,10 +162,10 @@ def _proxima(estado):
     return pergunta(estado)
 
 
-def responder(estado, mensagem, idade=None):
+def responder(estado, mensagem, idade=None, permitir_pular=True):
     """Retorna resposta, ação e estado; só a ação confirmar autoriza persistência."""
     texto = _norm(mensagem)
-    if texto in ('pular', 'pular por agora', 'depois', 'prefiro depois'):
+    if permitir_pular and texto in ('pular', 'pular por agora', 'depois', 'prefiro depois'):
         return 'Tudo bem, você pode configurar seu perfil depois.', 'pular', estado
     etapa = estado['etapa']
     dados = estado['dados']

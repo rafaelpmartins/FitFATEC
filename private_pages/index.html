@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Início — FitFATEC</title>
+  <link rel="stylesheet" href="CSS.css">
+  <link rel="stylesheet" href="kiara-ajustes.css">
+  <script src="visual.js" defer></script>
+  <script src="planos-ui.js" defer></script>
+  <link rel="stylesheet" href="/sidebar.css">
+  <script src="/sidebar.js" defer></script>
+</head>
+<body class="fit-sidebar-layout" data-active-page="home">
+<aside id="fitSidebar" class="fit-sidebar" aria-label="Navegação principal"></aside>
+<button type="button" id="sidebarBackdrop" class="sidebar-backdrop" tabindex="-1" aria-label="Fechar menu lateral"></button>
+
+<main class="fit-container fit-chat-home">
+  <!-- COLUNA CENTRO (CHAT KIARA) -->
+  <section class="chat">
+    <div class="informacoes-kiara">
+      <div class="kiara-header-left">
+        <img src="img/kiara-logo.png" alt="Kiara" class="kiara-avatar-circle">
+        <div class="kiara-title-group">
+          <strong>Kiara</strong>
+          <span>• Assistente FitFATEC</span>
+        </div>
+      </div>
+      <div class="kiara-header-actions">
+        <span class="fit-status-pill" id="indicadorModoIA" role="status" aria-live="polite">IA: aguardando</span>
+        <nav class="kiara-quick-links" aria-label="Acessos rápidos da Kiara">
+          <a href="/pages/treinos.html">Meus treinos</a>
+          <a href="/pages/agendamentos.html">Agendamentos</a>
+        </nav>
+        <button type="button" id="limparConversa" class="kiara-clear" title="Limpar histórico da conversa" aria-label="Limpar conversa">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v8M14 10v8"/></svg>
+          <span>Limpar conversa</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="mensagens" aria-live="polite">
+      <div class="msg bot">Oi! Eu sou a Kiara, sua assistente virtual da FitFATEC. 👋
+Aqui você pode gerar treinos, programar seus treinos, acompanhar seus resultados e tirar dúvidas sobre os treinos e exercícios.
+
+Como posso te ajudar hoje?</div>
+    </div>
+
+    <div class="sugestoes">
+      <button type="button" class="chip" onclick="enviarKiara('Gerar novo treino')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
+        Gerar treino
+      </button>
+      <button type="button" class="chip" onclick="window.abrirPlanoSemanal?.()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 2v4M16 2v4"/></svg>
+        Gerar plano semanal
+      </button>
+    </div>
+
+    <form id="formChat">
+      <input id="pergunta" type="text" placeholder="Digite sua mensagem..." autocomplete="off" required>
+      <div class="kiara-voice-controls" role="group" aria-label="Controles de voz da Kiara">
+        <button type="button" id="alternarVozKiara" class="kiara-voice-btn" aria-pressed="false" aria-label="Ativar voz da Kiara" title="Ativar respostas faladas da Kiara">
+          <span class="kiara-voice-icon kiara-voice-icon-muted" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/></svg></span>
+          <span class="kiara-voice-icon kiara-voice-icon-active" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+          <span class="kiara-voice-icon kiara-voice-icon-speaking" aria-hidden="true"><span class="kiara-equalizador"><i></i><i></i><i></i><i></i></span></span>
+        </button>
+        <button type="button" id="pararVozKiara" class="kiara-voice-btn kiara-voice-stop" title="Interromper fala da Kiara" aria-label="Interromper fala da Kiara" disabled>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+        </button>
+      </div>
+      <button id="enviar" type="submit" class="fit-btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Enviar
+      </button>
+    </form>
+  </section>
+
+</main>
+
+<script>
+  function enviarKiara(texto) {
+    document.getElementById('pergunta').value = texto;
+    document.getElementById('formChat').requestSubmit();
+  }
+
+</script>
+</body>
+</html>

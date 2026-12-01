@@ -32,7 +32,7 @@
           const res = await window.FitApp.api("/api/me");
           this.aluno = res.usuario || res.aluno || null;
           if (this.aluno && naTelaLogin) {
-            window.location.href = "/index.html";
+            window.location.href = "/inicio";
             return this.aluno;
           }
           this.aplicarPreferencias();
@@ -147,7 +147,7 @@
         });
 
         setTimeout(() => {
-          window.location.href = "/index.html";
+          window.location.href = "/inicio";
         }, 850);
       },
       fazerLogin: async function (identificador, senha) {
@@ -661,21 +661,13 @@
       try {
         const boasVindas = await window.FitApp.api("/api/kiara/inicio");
         if (boasVindas.pendente) {
-          // A pergunta vem do backend, não de um nível fixo no HTML.
-          if (!window.FitApp.historicoChat.length) boxMensagens.replaceChildren();
-          const ultima = window.FitApp.historicoChat.at(-1);
-          if (!ultima || ultima.content !== boasVindas.mensagem) {
-            adicionarMensagem(boasVindas.mensagem, "bot", false, boasVindas.opcoes, boasVindas.etapa);
-          } else if (boasVindas.opcoes?.length) {
-            // O histórico persiste o texto da pergunta, não seus botões. Ao
-            // retomar a etapa atual, recria a mensagem com as opções válidas.
-            const mensagensBot = boxMensagens.querySelectorAll(".msg.bot");
-            const ultimaMensagemBot = mensagensBot[mensagensBot.length - 1];
-            if (ultimaMensagemBot && !ultimaMensagemBot.querySelector(".kiara-opcoes")) {
-              ultimaMensagemBot.remove();
-              adicionarMensagem(boasVindas.mensagem, "bot", false, boasVindas.opcoes, boasVindas.etapa);
-            }
-          }
+          // A configuração inicial é um fluxo próprio. O histórico antigo
+          // não fica na frente da etapa atual e as opções voltam após recarga.
+          boxMensagens.replaceChildren();
+          window.FitApp.historicoChat = [];
+          document.querySelector(".sugestoes")?.setAttribute("hidden", "");
+          document.getElementById("limparConversa")?.setAttribute("hidden", "");
+          adicionarMensagem(boasVindas.mensagem, "bot", false, boasVindas.opcoes, boasVindas.etapa);
           atualizarIndicadorIA("configuracao");
         }
       } catch (err) {
@@ -741,6 +733,10 @@
           const mensagemKiara = adicionarMensagem(respostaTexto, "bot", Boolean(res.eh_treino), res.opcoes, res.etapa, res.treino_anterior_texto || null);
           falarComoKiara(respostaTexto, mensagemKiara);
           window.FitApp.historicoChat.push({ role: "assistant", content: respostaTexto });
+          if (res.avaliacao_pendente === false) {
+            document.querySelector(".sugestoes")?.removeAttribute("hidden");
+            document.getElementById("limparConversa")?.removeAttribute("hidden");
+          }
           atualizarIndicadorIA(res.modo, res.ia_aviso);
           if (res.modo === "offline" && res.ia_aviso &&
               erroOfflineAvisado !== res.ia_aviso.codigo) {
