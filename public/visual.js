@@ -35,6 +35,8 @@
 
     sessao: {
       aluno: null,
+      configuracaoInicialResolvida: false,
+      configuracaoInicialPendente: true,
       init: async function () {
         const naTelaLogin = window.location.pathname.endsWith("conta.html") || window.location.pathname === "/conta";
         const controle = new AbortController();
@@ -663,6 +665,8 @@
     if (boxMensagens && window.FitApp.sessao.aluno) {
       try {
         const boasVindas = await window.FitApp.api("/api/kiara/inicio");
+        window.FitApp.sessao.configuracaoInicialResolvida = true;
+        window.FitApp.sessao.configuracaoInicialPendente = Boolean(boasVindas.pendente);
         if (boasVindas.pendente) {
           // A configuração inicial é um fluxo próprio. O histórico antigo
           // não fica na frente da etapa atual e as opções voltam após recarga.
@@ -674,6 +678,8 @@
           atalhosOnboarding.forEach((elemento) => elemento.removeAttribute("hidden"));
         }
       } catch (err) {
+        window.FitApp.sessao.configuracaoInicialResolvida = false;
+        window.FitApp.sessao.configuracaoInicialPendente = true;
         if (err.status === 401) window.location.href = "/pages/conta.html";
         else atalhosOnboarding.forEach((elemento) => elemento.removeAttribute("hidden"));
       }
@@ -738,9 +744,17 @@
           falarComoKiara(respostaTexto, mensagemKiara);
           window.FitApp.historicoChat.push({ role: "assistant", content: respostaTexto });
           if (res.avaliacao_pendente === false) {
+            window.FitApp.sessao.configuracaoInicialResolvida = true;
+            window.FitApp.sessao.configuracaoInicialPendente = false;
             document.querySelector(".sugestoes")?.removeAttribute("hidden");
             document.querySelector(".kiara-quick-links")?.removeAttribute("hidden");
             document.getElementById("limparConversa")?.removeAttribute("hidden");
+          } else if (res.avaliacao_pendente === true) {
+            window.FitApp.sessao.configuracaoInicialResolvida = true;
+            window.FitApp.sessao.configuracaoInicialPendente = true;
+            document.querySelector(".sugestoes")?.setAttribute("hidden", "");
+            document.querySelector(".kiara-quick-links")?.setAttribute("hidden", "");
+            document.getElementById("limparConversa")?.setAttribute("hidden", "");
           }
           atualizarIndicadorIA(res.modo, res.ia_aviso);
           if (res.modo === "offline" && res.ia_aviso &&

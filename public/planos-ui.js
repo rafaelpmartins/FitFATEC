@@ -51,6 +51,8 @@
   }
   async function abrirPlano(pedido='',revisarId=null) {
     if (!caixa()) return;
+    const sessao=window.FitApp?.sessao;
+    if (!sessao?.configuracaoInicialResolvida || sessao.configuracaoInicialPendente) return;
     // Nunca usar uma revisão de ficha individual como destino de um plano novo.
     window.kiaraTreinoEmEdicao=null;
     if(window.kiaraControlePlano?.card) {
@@ -191,8 +193,20 @@
   }
   document.addEventListener('DOMContentLoaded',async()=>{
     if (!caixa())return;
+    // O onboarding tem prioridade; carrega seu estado antes de ativar atalhos
+    // ou interpretar respostas do chat como ajustes de um plano.
+    try {
+      const estado=await FitApp.api('/api/kiara/inicio');
+      FitApp.sessao.configuracaoInicialResolvida=true;
+      FitApp.sessao.configuracaoInicialPendente=Boolean(estado.pendente);
+    } catch (_) {
+      FitApp.sessao.configuracaoInicialResolvida=false;
+      FitApp.sessao.configuracaoInicialPendente=true;
+    }
     const f=$('#formChat');
     f?.addEventListener('submit',event=>{
+      const sessao=window.FitApp?.sessao;
+      if (!sessao?.configuracaoInicialResolvida || sessao.configuracaoInicialPendente) return;
       const texto=$('#pergunta')?.value.trim()||'';
       if (!window.FitApp?.sessao?.aluno)return;
       const controle=window.kiaraControlePlano;
@@ -239,6 +253,7 @@
       abrirPlano(texto);
     },true);
     window.abrirPlanoSemanal=abrirPlano;
+    if (!FitApp.sessao.configuracaoInicialResolvida || FitApp.sessao.configuracaoInicialPendente) return;
     if(qs.has('editar_treino')){
       const id=Number(qs.get('editar_treino'));
       try{

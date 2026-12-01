@@ -3,6 +3,9 @@ from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from flask import session
+
+import servidor
 from servidor import app
 
 
@@ -145,12 +148,36 @@ class TestOnboardingRota(unittest.TestCase):
         raiz = Path(__file__).resolve().parents[2]
         pagina = (raiz / "private_pages" / "index.html").read_text(encoding="utf-8")
         visual = (raiz / "public" / "visual.js").read_text(encoding="utf-8")
+        planos = (raiz / "public" / "planos-ui.js").read_text(encoding="utf-8")
         css = (raiz / "public" / "CSS.css").read_text(encoding="utf-8")
         self.assertIn('document.querySelector(".sugestoes")', visual)
         self.assertIn('document.querySelector(".kiara-quick-links")', visual)
         self.assertIn('atalhosOnboarding.forEach((elemento) => elemento.setAttribute("hidden", ""))', visual)
         self.assertIn("[hidden] { display: none !important; }", css)
         self.assertIn("data-abrir-plano-semanal", pagina)
+        self.assertIn('class="sugestoes" hidden', pagina)
+        self.assertIn('class="kiara-quick-links" aria-label="Acessos rápidos da Kiara" hidden', pagina)
+        self.assertIn("const estado=await FitApp.api('/api/kiara/inicio')", planos)
+        self.assertIn("sessao.configuracaoInicialPendente) return", planos)
+
+    def test_perfil_completado_em_outra_tela_libera_questionario_antigo(self):
+        aluno = {
+            "id_aluno": 42, "nivel": "Iniciante", "objetivo": "Emagrecimento",
+            "treinos_semana": 3, "data_nascimento": date(1995, 5, 12),
+            "personalidade": "padrao",
+        }
+        with app.test_request_context("/api/chat"):
+            session["avaliacao_inicial"] = servidor.avaliacao_inicial.criar_estado()
+            with patch("servidor.buscar_aluno_por_id", return_value=aluno):
+                retorno = servidor._responder_avaliacao_inicial({"id_aluno": 42}, "Quero um treino")
+            self.assertIsNone(retorno)
+            self.assertNotIn("avaliacao_inicial", session)
+
+    def test_raiz_tem_destino_e_link_util_sem_tela_branca_vazia(self):
+        raiz = Path(__file__).resolve().parents[2]
+        pagina = (raiz / "public" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('window.location.replace("/inicio")', pagina)
+        self.assertIn("Entrar ou criar conta", pagina)
 
 
 if __name__ == "__main__":

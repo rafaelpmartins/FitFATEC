@@ -28,11 +28,11 @@
       </div>
       <div class="kiara-header-actions">
         <span class="fit-status-pill" id="indicadorModoIA" role="status" aria-live="polite">IA: aguardando</span>
-        <nav class="kiara-quick-links" aria-label="Acessos rápidos da Kiara">
+        <nav class="kiara-quick-links" aria-label="Acessos rápidos da Kiara" hidden>
           <a href="/app-page/treinos">Meus treinos</a>
           <a href="/app-page/agendamentos">Agendamentos</a>
         </nav>
-        <button type="button" id="limparConversa" class="kiara-clear" title="Limpar histórico da conversa" aria-label="Limpar conversa">
+        <button type="button" id="limparConversa" class="kiara-clear" title="Limpar histórico da conversa" aria-label="Limpar conversa" hidden>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M8 6V4h8v2M5 6l1 15h12l1-15M10 10v8M14 10v8"/></svg>
           <span>Limpar conversa</span>
         </button>
@@ -46,7 +46,7 @@ Aqui você pode gerar treinos, programar seus treinos, acompanhar seus resultado
 Como posso te ajudar hoje?</div>
     </div>
 
-    <div class="sugestoes">
+    <div class="sugestoes" hidden>
       <button type="button" class="chip" data-kiara-message="Gerar novo treino">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6.5v11M17.5 6.5v11M3 9v6M21 9v6M6.5 12h11"/></svg>
         Gerar treino

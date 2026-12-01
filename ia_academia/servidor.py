@@ -695,10 +695,13 @@ def _responder_avaliacao_inicial(usuario, mensagem):
     if aluno is None:
         session.clear()
         return jsonify({"erro": "Sua sessão expirou. Faça login novamente."}), 401
+    # Se o perfil foi completado pelas telas de edição em outra aba, descarta
+    # o questionário antigo e deixa a conversa normal prosseguir.
+    if not avaliacao_inicial.precisa_configurar(aluno):
+        session.pop("avaliacao_inicial", None)
+        return None
     estado = session.get("avaliacao_inicial")
     if not estado:
-        if not avaliacao_inicial.precisa_configurar(aluno):
-            return None
         estado = avaliacao_inicial.criar_estado(aluno)
     else:
         estado = avaliacao_inicial.atualizar_estado(estado, aluno)
